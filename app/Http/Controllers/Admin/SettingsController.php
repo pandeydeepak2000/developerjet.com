@@ -43,6 +43,10 @@ class SettingsController extends Controller
                 ['invoice.credit_prefix', 'Credit note prefix', 'text', 'nullable|alpha_num|max:10', null, 'CN'],
                 ['sales.phone', 'Sales team contact number (shown on Add Funds)', 'text', 'nullable|string|max:40'],
             ]],
+            'analytics' => ['title' => 'Google Analytics & Search Console', 'note' => 'The Google tag is added to every public page and the customer dashboard on the live site (never to the admin or staff pages, and not on local or test copies). Untick it to switch the tag off. Search Console ownership is verified by public/googleaaca6daebf30f394.html — do not delete that file. Sitemap for Search Console: '.url('/sitemap.xml'), 'fields' => [
+                ['analytics.google_tag_enabled', 'Add the Google tag to the website', 'checkbox', 'nullable|boolean', null, true],
+                ['analytics.google_tag_id', 'Google tag ID (GTM-…, G-… or GT-…)', 'text', 'nullable|string|max:30|regex:/^[A-Z]{1,3}-[A-Z0-9]{4,20}$/', null, 'GTM-WDGFNR66'],
+            ]],
             'sales' => ['title' => 'Sales & lead notifications', 'note' => 'Business Automation requests are emailed to this address (queued) and to the Telegram admin chat. Suggested: support@developerjet.com — but enter it only after confirming the mailbox exists and receives mail, then use “Send test” → “Sales notification email”. “Sent” in the notification log means the mail transport accepted the message, not that it reached the inbox.', 'fields' => [
                 ['sales.notify_email', 'Sales/Support notification email', 'text', 'nullable|email|max:150'],
                 ['sales.notify_email_verified', 'An administrator has confirmed this mailbox receives mail', 'checkbox', 'nullable|boolean', null, false],
@@ -130,7 +134,7 @@ class SettingsController extends Controller
 
     /** Settings tabs: key => [label, short description, section keys]. One tab is shown at a time. */
     public const GROUPS = [
-        'business' => ['Business & invoices', 'Company details, invoice numbering, tax and sales contact', ['company', 'tax', 'sales']],
+        'business' => ['Business & invoices', 'Company details, invoice numbering, tax, sales contact and Google Analytics', ['company', 'tax', 'sales', 'analytics']],
         'payments' => ['Payments', 'Razorpay, Dodo Payments and the customer wallet', ['razorpay', 'dodo']],
         'billing' => ['Billing & renewals', 'Renewal invoices, reminders, grace period, cancellation', ['billing', 'lifecycle']],
         'email' => ['Email & alerts', 'SMTP email, Telegram alerts and email templates', ['smtp', 'telegram', 'templates']],

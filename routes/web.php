@@ -23,6 +23,7 @@ use App\Http\Controllers\DocsController;
 use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\ServicePanelController;
 use App\Http\Controllers\ServicesController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Staff;
 use App\Http\Controllers\WalletTopupController;
 use App\Http\Controllers\WebhookController;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Route;
 
 // Public marketing pages
 Route::get('/', [MarketingController::class, 'home'])->name('home');
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::view('/hermes', 'pages.hermes-overview')->name('hermes');
 Route::get('/hermes-cli', [CatalogController::class, 'hermesCli'])->name('hermes.cli');
 Route::get('/hermes-workspace', [CatalogController::class, 'hermesWorkspace'])->name('hermes.workspace');

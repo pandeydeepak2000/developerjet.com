@@ -4,7 +4,7 @@ Last updated: 2026-11-30. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
-- Full suite (2026-11-30, after adding Dodo Payments): 517 tests, 4785 assertions; the one gateway-list test that expected Razorpay only was updated for Dodo and the payment tests rerun green (43 passed).
+- Full suite (2026-11-30, after the Google tag and sitemap): 522 passed (4950 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -106,3 +106,8 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - Flow: Place order → Dodo checkout session (`POST /checkouts`, the order amount on that product, order number in metadata) → Dodo's hosted page → back to `/dashboard/orders/{order}/return/dodo`. The return page re-reads the payment with `GET /payments/{id}` and checks it belongs to the order's session. Signed webhooks (`/webhooks/dodo`; Standard Webhooks, 5-minute window) also settle it, once. Migration adds `payment_attempts.checkout_url`.
   - Safety: if Dodo reports a different amount (e.g. its own tax as Merchant of Record) or a currency other than INR, the order is not marked paid and is held for staff review with an admin alert. No reconciliation job (no documented lookup by session); Dodo retries webhooks.
   - Tested with a faked Dodo API only (`DodoPaymentsTest`, 8 tests). Not verified with a real Dodo account: the owner still has to confirm with Dodo that an INR pay-what-you-want product works (their docs list it for USD/GBP/EUR) and how their tax affects our 18% GST, then run a test-mode payment.
+- 2026-11-30 home grid and Google:
+  - While AI All-Access is hidden, the AI Complete Bundle card fills its place on the home page (`home_fallback` in `config/product_families.php`).
+  - Google Search Console ownership verified by the owner with `public/googleaaca6daebf30f394.html` (keep the file).
+  - Google tag `GTM-WDGFNR66` in the `<head>` of public pages and the customer dashboard, live site only (APP_ENV=production), never on admin/staff pages. Admin → Settings → Business & invoices → Google Analytics & Search Console (on/off and ID).
+  - `/sitemap.xml` (public pages, products, comparisons, service pages, published help articles; hidden products left out), linked from `robots.txt`. Submit it in Search Console → Sitemaps.
