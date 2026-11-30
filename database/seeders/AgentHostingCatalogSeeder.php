@@ -203,43 +203,69 @@ class AgentHostingCatalogSeeder extends Seeder
     }
 
     /**
-     * AI Complete Bundle: one heavy plan running Hermes CLI + Hermes Workspace + n8n on one server.
-     * Sized on the "Power" VPS (12 vCPU / 32 GB / 400 GB NVMe): Workspace (Docker, UI, DB) + n8n + CLI with headroom.
-     * Price chosen at the owner's request ("high amount, decide yourself"): ₹5,999/month = the ₹5,249 Power VPS plus
-     * setup of three applications, still below buying the three separately; yearly = 12 × monthly.
-     * Only the untouched pending placeholder is upgraded; a bundle an admin has priced or edited is left alone.
+     * AI Complete Bundle: Hermes CLI + Hermes Workspace + n8n on one server, in three sizes (owner request 2026-11-30:
+     * the Prime, Power and Ultra AI Agent VPS tiers with their names, taglines, resources and prices exactly as
+     * published on AmbitionHost). Yearly = 12 × monthly.
+     *
+     * The Power plan keeps the old slug `ai-complete-bundle` so existing links, carts and orders still point at it.
+     * Earlier this seeder sold that slug as one "Complete" plan at ₹5,999 on the same Power size; that plan is renamed
+     * and repriced only while it still has exactly the seeded name and price. An admin-edited bundle is left alone.
+     *
+     * tier => [plan slug, featured]
      */
-    public const BUNDLE_MONTHLY = 5999;
+    public const BUNDLE_PLANS = [
+        'prime' => ['ai-complete-bundle-prime', false],
+        'power' => ['ai-complete-bundle', true],
+        'ultra' => ['ai-complete-bundle-ultra', false],
+    ];
+
+    /** The single plan's price before the three sizes (2026-11-24 to 2026-11-30). */
+    public const LEGACY_BUNDLE_MONTHLY = 5999;
 
     private function bundle(): void
     {
         $category = ProductCategory::firstOrCreate(['slug' => 'ai-complete-bundle'], [
             'name' => 'AI Complete Bundle', 'description' => 'Hermes CLI + Workspace + n8n together.', 'sort_order' => 4, 'is_active' => true,
         ]);
-        [, , $vcpu, $ram, $disk, $diskType] = self::AGENT_TIERS['power'];
-        $profile = $this->profile('agent-power', 'Power', $vcpu, $ram, $disk, $diskType, null);
-        $attributes = [
-            'name' => 'Complete',
-            'tagline' => 'Hermes CLI, Hermes Workspace and n8n on one powerful server of your own',
-            'highlight' => $profile->summary(),
-            'features' => ['Hermes CLI, Hermes Workspace and n8n installed', 'Each application isolated on the server', 'One invoice and one renewal'],
-            'resource_profile_id' => $profile->id,
-            'is_featured' => true, 'sort_order' => 1,
-            'kind' => 'hosting', 'fulfilment' => 'provisioned', 'access_model' => 'unmanaged',
-            'is_active' => true, 'is_purchasable' => true, 'price_status' => 'approved',
-        ];
 
-        $plan = Plan::where('slug', 'ai-complete-bundle')->first();
-        if (! $plan) {
-            $plan = Plan::create($attributes + ['slug' => 'ai-complete-bundle', 'product_category_id' => $category->id]);
-        } elseif ($plan->price_status === 'pending' && $plan->prices()->doesntExist()) {
-            $plan->forceFill($attributes)->save();
-        } else {
-            return; // already priced or edited in Admin: never overwrite
+        $this->upgradeLegacyBundle();
+
+        $i = 0;
+        foreach (self::BUNDLE_PLANS as $tier => [$slug, $featured]) {
+            [$name, $tagline, $vcpu, $ram, $disk, $diskType, $monthly] = self::AGENT_TIERS[$tier];
+            $profile = $this->profile("agent-{$tier}", $name, $vcpu, $ram, $disk, $diskType, null);
+            $attributes = [
+                'tagline' => $tagline,
+                'highlight' => $profile->summary(),
+                'features' => ['Hermes CLI, Hermes Workspace and n8n installed', 'Each application isolated on the server', 'One invoice and one renewal'],
+                'resource_profile_id' => $profile->id,
+                'is_featured' => $featured, 'sort_order' => ++$i,
+                'kind' => 'hosting', 'fulfilment' => 'provisioned', 'access_model' => 'unmanaged',
+            ];
+
+            // The placeholder from CatalogSeeder (pending, no price) becomes the Power plan.
+            $placeholder = Plan::where('slug', $slug)->where('price_status', 'pending')->first();
+            if ($placeholder && $placeholder->prices()->doesntExist()) {
+                $placeholder->forceFill($attributes + ['name' => $name, 'is_active' => true, 'is_purchasable' => true, 'price_status' => 'approved'])->save();
+            }
+
+            $this->plan($category, $slug, $name, $attributes, $monthly);
+        }
+    }
+
+    /** Turn the old single "Complete" ₹5,999 plan into "Power" at the published price, only if nobody changed it. */
+    private function upgradeLegacyBundle(): void
+    {
+        $plan = Plan::where('slug', 'ai-complete-bundle')->where('name', 'Complete')->first();
+        if (! $plan || $plan->priceFor('monthly') !== self::LEGACY_BUNDLE_MONTHLY * 100
+            || ! in_array($plan->priceFor('yearly'), [null, self::LEGACY_BUNDLE_MONTHLY * 12 * 100], true)) {
+            return;
         }
 
-        $plan->prices()->create(['billing_interval' => 'monthly', 'amount_minor' => self::BUNDLE_MONTHLY * 100, 'currency' => 'INR']);
-        $plan->prices()->create(['billing_interval' => 'yearly', 'amount_minor' => self::BUNDLE_MONTHLY * 12 * 100, 'currency' => 'INR']);
+        [$name, $tagline, , , , , $monthly] = self::AGENT_TIERS['power'];
+        $plan->forceFill(['name' => $name, 'tagline' => $tagline, 'sort_order' => 2])->save();
+        $plan->prices()->where('billing_interval', 'monthly')->update(['amount_minor' => $monthly * 100]);
+        $plan->prices()->where('billing_interval', 'yearly')->update(['amount_minor' => $monthly * 12 * 100]);
     }
 
     /** Hide a plan nobody has ordered; plans with orders or services are left alone. */

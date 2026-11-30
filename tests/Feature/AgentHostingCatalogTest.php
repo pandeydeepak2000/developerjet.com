@@ -99,28 +99,64 @@ class AgentHostingCatalogTest extends TestCase
         $this->assertFalse((bool) Plan::where('slug', 'n8n-ultra')->value('is_active'));
     }
 
-    public function test_ai_complete_bundle_becomes_one_heavy_priced_plan(): void
+    public function test_ai_complete_bundle_has_prime_power_and_ultra_plans_at_the_owner_prices(): void
     {
         $this->seed(AgentHostingCatalogSeeder::class);
 
-        $bundle = Plan::where('slug', 'ai-complete-bundle')->with('resourceProfile')->firstOrFail();
-        $this->assertTrue($bundle->isApproved());
-        $this->assertTrue($bundle->canBePurchased());
-        $this->assertSame([12, 32, 400], [$bundle->resourceProfile->vcpu, $bundle->resourceProfile->ram_gb, $bundle->resourceProfile->disk_gb]);
-        $this->assertSame(599900, $bundle->priceFor('monthly'));
-        $this->assertSame(599900 * 12, $bundle->priceFor('yearly'));
-        $this->assertSame(1, Plan::active()->whereHas('category', fn ($q) => $q->where('slug', 'ai-complete-bundle'))->count());
+        $plans = Plan::active()->with('resourceProfile', 'prices')
+            ->whereHas('category', fn ($q) => $q->where('slug', 'ai-complete-bundle'))->orderBy('sort_order')->get();
+        $this->assertSame(['Prime', 'Power', 'Ultra'], $plans->pluck('name')->all());
+        $this->assertSame(['ai-complete-bundle-prime', 'ai-complete-bundle', 'ai-complete-bundle-ultra'], $plans->pluck('slug')->all());
+        $this->assertSame([414900, 524900, 709900], $plans->map(fn ($p) => $p->priceFor('monthly'))->all());
+        $this->assertSame([414900 * 12, 524900 * 12, 709900 * 12], $plans->map(fn ($p) => $p->priceFor('yearly'))->all());
+        $this->assertSame([[10, 24, 300], [12, 32, 400], [16, 48, 500]], $plans->map(fn ($p) => [$p->resourceProfile->vcpu, $p->resourceProfile->ram_gb, $p->resourceProfile->disk_gb])->all());
+        $this->assertSame(['Room for a growing stack', 'More memory for your tools', 'Expand your possibilities'], $plans->pluck('tagline')->all());
+        foreach ($plans as $plan) {
+            $this->assertTrue($plan->isApproved());
+            $this->assertTrue($plan->canBePurchased());
+        }
+        $this->assertTrue((bool) $plans[1]->is_featured);
 
         $this->get('/ai-complete-bundle')->assertOk()
-            ->assertSee('₹5,999')
+            ->assertSee(['₹4,149', '₹5,249', '₹7,099'])
+            ->assertSee('dj-plan-grid--3', false)
             ->assertSee('data-billing-toggle="annual"', false)
-            ->assertSee('32 GB')
+            ->assertSee('48 GB')
+            ->assertDontSee('₹5,999')
             ->assertDontSee('data-plan-carousel', false);
 
         // An admin's own price is never overwritten by re-running the seeder.
-        $bundle->prices()->where('billing_interval', 'monthly')->update(['amount_minor' => 700000]);
+        $power = $plans[1];
+        $power->prices()->where('billing_interval', 'monthly')->update(['amount_minor' => 700000]);
         $this->seed(AgentHostingCatalogSeeder::class);
-        $this->assertSame(700000, $bundle->fresh()->priceFor('monthly'));
+        $this->assertSame(700000, $power->fresh()->priceFor('monthly'));
+        $this->assertSame(3, Plan::active()->whereHas('category', fn ($q) => $q->where('slug', 'ai-complete-bundle'))->count());
+    }
+
+    public function test_the_old_single_bundle_plan_becomes_power_unless_an_admin_changed_it(): void
+    {
+        $category = ProductCategory::where('slug', 'ai-complete-bundle')->firstOrFail();
+        $old = Plan::where('slug', 'ai-complete-bundle')->first()
+            ?? Plan::create(['slug' => 'ai-complete-bundle', 'product_category_id' => $category->id]);
+        $old->prices()->delete();
+        $old->forceFill(['name' => 'Complete', 'is_active' => true, 'is_purchasable' => true, 'price_status' => 'approved'])->save();
+        $old->prices()->create(['billing_interval' => 'monthly', 'amount_minor' => 599900, 'currency' => 'INR']);
+        $old->prices()->create(['billing_interval' => 'yearly', 'amount_minor' => 599900 * 12, 'currency' => 'INR']);
+
+        $this->seed(AgentHostingCatalogSeeder::class);
+
+        $power = Plan::with('prices')->findOrFail($old->id);
+        $this->assertSame('Power', $power->name);
+        $this->assertSame(524900, $power->priceFor('monthly'));
+        $this->assertSame(524900 * 12, $power->priceFor('yearly'));
+
+        // A bundle the admin repriced keeps its price and name.
+        $power->forceFill(['name' => 'Complete'])->save();
+        $power->prices()->where('billing_interval', 'monthly')->update(['amount_minor' => 650000]);
+        $this->seed(AgentHostingCatalogSeeder::class);
+        $kept = Plan::with('prices')->findOrFail($old->id);
+        $this->assertSame('Complete', $kept->name);
+        $this->assertSame(650000, $kept->priceFor('monthly'));
     }
 
     public function test_three_or_fewer_plans_keep_the_normal_grid(): void

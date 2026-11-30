@@ -4,7 +4,7 @@ Last updated: 2026-11-28. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
-- Full suite (2026-11-28, after the docs cleanup): 495 passed / 4584 assertions.
+- Full suite (2026-11-30, after the three bundle plans): 496 passed / 4603 assertions.
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -16,7 +16,7 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 |---|---|---|
 | Customer auth, email OTP, phone | Built | Real SMTP depends on production `.env`. No customer 2FA |
 | Website, product pages, carousel, Node.js page | Built | Prices only from DB |
-| Catalogue | Built | Owner-approved monthly prices for Hermes CLI, Hermes Workspace, n8n, OpenClaw, Bundle, Docker VPS, Node.js, AI All-Access. Yearly = 12 × monthly. Claude Code, quarterly and half-yearly prices pending |
+| Catalogue | Built | Owner-approved monthly prices for Hermes CLI, Hermes Workspace, n8n, OpenClaw, Bundle (Prime ₹4,149 / Power ₹5,249 / Ultra ₹7,099), Docker VPS, Node.js, AI All-Access. Yearly = 12 × monthly. Claude Code, quarterly and half-yearly prices pending |
 | Cart, checkout, GST by payment route, billing details | Built | Razorpay orders +GST (default 18%), full-wallet orders GST-free |
 | Razorpay | Built | Signature + webhook + reconciliation tested with fakes; no real-money end-to-end test recorded. Refunds recorded manually. PTSure removed |
 | Wallet | Built | Append-only ledger, staff-verified top-ups, admin customer picker |
@@ -87,3 +87,4 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 - 2026-11-28 UI refresh: 9-section admin sidebar with tabs, white-blue theme with navy dark mode for admin and client, 495 / 4583.
 - 2026-11-28 docs cleanup: deleted 9 outdated or duplicate docs (Developer Handover, Easy Guide, Simple Roadmap, Admin Operations Guide, Production Readiness Checklist, Sales Team Operations, the three Staff guides) plus `AI_ALL_ACCESS_TASK.md`, `PROJECT_CONTEXT.md` and two stale PDFs. Their still-true content moved into `docs/01`, `03`, `04_STAFF_ACCESS.md` (new) and `05_CPANEL_DEPLOYMENT.md` (renamed, with the go-live checklist). Admin guide renamed to `docs/06_ADMIN_GUIDE.md`. Developer guide, workflow, status, README, CLAUDE.md, diagrams and 20 customer help articles updated to match the code (old bodies registered in `DocsSeeder::SHIPPED_BODY_HASHES`), new help article `products/nodejs-hosting.md`. 495 / 4584. Production needs `php artisan db:seed --class=DocsSeeder --force` for the help articles.
 - 2026-11-28 invoice PDF redesign: logo + company header, status ribbon, invoice details box, "Invoiced to", items with GST %, totals, transaction history (wallet/Razorpay parts with reference), unpaid "payment due" box, footer. Always one A4 page (compact spacing above 4 lines; checked with 1, 2 and 8 lines), font subsetting cuts the PDF from ~1.4 MB to ~80 KB. Invoice-related tests 91 passed; the PDF test now asserts one page.
+- 2026-11-30 AI Complete Bundle in three sizes (owner prices, the AmbitionHost Prime/Power/Ultra tiers): Prime 10 vCPU / 24 GB / 300 GB ₹4,149, Power 12 vCPU / 32 GB / 400 GB ₹5,249 (keeps the `ai-complete-bundle` slug, featured), Ultra 16 vCPU / 48 GB / 500 GB ₹7,099; yearly = 12 × monthly. Full suite 496 / 4603. The old single "Complete" ₹5,999 plan becomes Power only while its seeded name and price are unchanged. Bundle page copy updated. Production needs `php artisan db:seed --class=AgentHostingCatalogSeeder --force`. Bundle install is still gated (no approved script; staff use "mark delivered").
