@@ -8,6 +8,7 @@
  | App\Support\ProductFamilies only when a plan in `categories` has an owner-APPROVED price.
  | status: available | coming_soon | quote. Coming-soon capabilities are labelled "Planned" on the card.
  | route = [route name, parameter|null]. home = shown on the home page (keep to 6 so it fills two rows of three).
+ | home_fallback = shown on the home page only while a `home` card is hidden (config/features.php), so the grid stays full.
  */
 return [
     'hermes' => [
@@ -53,7 +54,7 @@ return [
         'categories' => ['openclaw'],
     ],
     'ai-complete-bundle' => [
-        'name' => 'AI Complete Bundle', 'icon' => 'layers', 'route' => ['product.show', 'ai-complete-bundle'], 'status' => 'available', 'home' => false,
+        'name' => 'AI Complete Bundle', 'icon' => 'layers', 'route' => ['product.show', 'ai-complete-bundle'], 'status' => 'available', 'home' => false, 'home_fallback' => true,
         'summary' => 'Hermes CLI, Hermes Workspace and n8n together on one powerful server of your own.',
         'audience' => 'Teams who want agent, workspace and automation together',
         'capabilities' => ['Terminal and browser agent access', 'Workflow automation alongside', 'One server, full root access'],

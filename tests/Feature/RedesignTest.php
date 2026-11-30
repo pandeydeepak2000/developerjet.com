@@ -119,6 +119,36 @@ class RedesignTest extends TestCase
         }
     }
 
+    public function test_home_grid_stays_full_while_ai_all_access_is_hidden(): void
+    {
+        $wanted = count(array_filter(config('product_families'), fn ($f) => $f['home']));
+
+        config(['features.ai_all_access' => false]);
+        $grid = $this->familyGrid($this->get('/')->assertOk()->getContent());
+        $this->assertSame($wanted, substr_count($grid, 'class="dj-family"'));
+        $this->assertStringContainsString('AI Complete Bundle', $grid);
+        $this->assertStringContainsString(route('product.show', 'ai-complete-bundle'), $grid);
+        $this->assertStringNotContainsString('AI All-Access', $grid);
+        // The bundle sits before the quoted Web & SEO card, which stays last.
+        $this->assertLessThan(strpos($grid, 'Web &amp; SEO Services'), strpos($grid, 'AI Complete Bundle'));
+
+        // Switched back on, AI All-Access takes its place again and the bundle card goes.
+        config(['features.ai_all_access' => true]);
+        $grid = $this->familyGrid($this->get('/')->assertOk()->getContent());
+        $this->assertSame($wanted, substr_count($grid, 'class="dj-family"'));
+        $this->assertStringContainsString('AI All-Access', $grid);
+        $this->assertStringNotContainsString('AI Complete Bundle', $grid);
+    }
+
+    /** Just the home page's product family cards (the menu and footer link to every product too). */
+    private function familyGrid(string $html): string
+    {
+        $start = strpos($html, '<div class="dj-family-grid">');
+        $this->assertNotFalse($start);
+
+        return substr($html, $start, strpos($html, '</section>', $start) - $start);
+    }
+
     public function test_home_shows_product_family_cards_and_no_plan_cards(): void
     {
         config(['features.ai_all_access' => true]);
