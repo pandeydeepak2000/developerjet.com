@@ -45,7 +45,8 @@ class NavigationStructureTest extends TestCase
         foreach (['AI Products', 'Developer Hosting', 'Digital Services'] as $group) {
             $this->assertStringContainsString($group, $nav);
         }
-        foreach (['AI All-Access', 'Hermes CLI', 'Hermes Workspace', 'n8n Automation Hosting', 'OpenClaw', 'AI Complete Bundle',
+        $this->assertStringNotContainsString('AI All-Access', $nav); // hidden while not on sale (config/features.php)
+        foreach (['Hermes CLI', 'Hermes Workspace', 'n8n Automation Hosting', 'OpenClaw', 'AI Complete Bundle',
             'Claude Code Hosting', 'Docker VPS Hosting', 'Node.js Hosting', 'Compare Developer Products',
             'WordPress Development', 'Laravel Development', 'Web Development', 'SEO Services', 'Website Maintenance', 'Business Automation',
             'Pricing', 'Support'] as $label) {
@@ -107,7 +108,7 @@ class NavigationStructureTest extends TestCase
 
         // Routes that are no longer in the menu still work (bookmarks, docs, orders and customer services link to them).
         foreach (['/docker-vps', '/claude-code', '/openclaw', '/ai-complete-bundle', '/n8n', '/hermes', '/hermes-cli', '/hermes-workspace',
-            '/compare', '/compare/managed-vs-unmanaged-vps', '/digital-services', '/plans', '/ai-all-access', '/business-automation', '/ai-applications'] as $path) {
+            '/compare', '/compare/managed-vs-unmanaged-vps', '/digital-services', '/plans', '/business-automation', '/ai-applications'] as $path) {
             $this->get($path)->assertOk();
         }
     }

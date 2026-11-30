@@ -10,6 +10,7 @@ use App\Services\CartService;
 use App\Services\OrderException;
 use App\Services\OrderService;
 use App\Services\Payments\GatewayManager;
+use App\Services\Payments\HostedCheckoutGateway;
 use App\Services\TaxService;
 use App\Services\WalletService;
 use App\Support\Audit;
@@ -52,14 +53,14 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function store(Request $request, CartService $carts, OrderService $orders, WalletService $wallets): RedirectResponse
+    public function store(Request $request, CartService $carts, OrderService $orders, WalletService $wallets, GatewayManager $gateways): RedirectResponse
     {
         $data = $request->validate([
             'billing_name' => ['nullable', 'string', 'max:120'],
             'billing_address' => ['nullable', 'string', 'max:500'],
             'gstin' => ['nullable', 'string', 'regex:/^[0-9A-Z]{15}$/'],
             'use_wallet' => ['nullable', 'boolean'],
-            'payment_method' => ['nullable', 'string', 'in:razorpay,wallet'],
+            'payment_method' => ['nullable', 'string', 'in:'.implode(',', array_merge(['wallet'], array_keys($gateways->all())))],
             'accept_terms' => ['accepted'],
         ], ['accept_terms.accepted' => 'Please accept the Terms and Refund Policy to continue.']);
 
@@ -87,13 +88,16 @@ class CheckoutController extends Controller
         $request->session()->forget('checkout_token');
 
         $paid = $order->status !== 'pending_payment';
-        $online = ($data['payment_method'] ?? null) === 'razorpay';
+        // An online gateway the customer picked (and admin has enabled); otherwise the order page offers the choices.
+        $method = $data['payment_method'] ?? null;
+        $online = $method !== null && $method !== 'wallet' && isset($gateways->available()[$method]);
+        $hosted = $online && $gateways->get($method) instanceof HostedCheckoutGateway;
 
-        return redirect()->route('dashboard.orders.show', $online && ! $paid ? ['order' => $order, 'gateway' => 'razorpay', 'pay' => 1] : $order)
+        return redirect()->route('dashboard.orders.show', $online && ! $paid ? ['order' => $order, 'gateway' => $method, 'pay' => 1] : $order)
             ->with('success', $paid
                 ? 'Payment received. Our team is now preparing your server — follow the progress here.'
-                : ($online ? 'Order saved. Complete the payment in the secure window to confirm it.' : 'Order placed. Complete payment to start provisioning.'))
-            ->with('preferred_gateway', $online ? 'razorpay' : null);
+                : ($online ? ($hosted ? 'Order saved. Complete the payment on the secure payment page to confirm it.' : 'Order saved. Complete the payment in the secure window to confirm it.') : 'Order placed. Complete payment to start provisioning.'))
+            ->with('preferred_gateway', $online ? $method : null);
     }
 
     /**

@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\CustomerResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -101,7 +101,7 @@ class UserManagerTest extends TestCase
         $this->assertNull($customer->email_verified_at);
         $this->assertSame('+919876543210', $customer->phone);
         $this->assertNull($customer->role_id);
-        Notification::assertSentTo($customer, ResetPassword::class);
+        Notification::assertSentTo($customer, CustomerResetPassword::class);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.created_by_staff']);
 
         // Duplicate email is refused; the page offers the form.

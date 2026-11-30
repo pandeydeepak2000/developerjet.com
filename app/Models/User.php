@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\CustomerResetPassword;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -70,6 +71,12 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /** Any staff/owner account, active or not (used to keep staff out of customer-only flows). */
+    /** Customer reset emails use DeveloperJet branding (staff use their own broker and mail). */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new CustomerResetPassword($token));
+    }
+
     public function isStaffAccount(): bool
     {
         return in_array($this->role, [self::ROLE_STAFF, self::ROLE_ADMIN], true);

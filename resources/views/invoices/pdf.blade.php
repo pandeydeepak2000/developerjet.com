@@ -21,6 +21,7 @@
     $methodLabel = fn (?string $method) => match ($method) {
         'wallet' => 'DeveloperJet Wallet',
         'razorpay' => 'Razorpay (UPI / Card / Netbanking)',
+        'dodo' => 'Dodo Payments',
         null, '' => 'Online payment',
         default => ucfirst($method),
     };

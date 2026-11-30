@@ -25,8 +25,10 @@
             </header>
 
             @if ($tab === 'payments')
-                <div class="admin-stat-row admin-stat-row-2">
+                @php $dodo = app(\App\Services\Payments\DodoGateway::class); @endphp
+                <div class="admin-stat-row admin-stat-row-3">
                     <div class="admin-stat"><span>Razorpay</span><strong>{{ \App\Support\Setting::bool('gateway.razorpay.enabled') ? 'On · '.ucfirst((string) \App\Support\Setting::get('gateway.razorpay.mode', 'test')) : 'Off' }}</strong></div>
+                    <div class="admin-stat"><span>Dodo Payments</span><strong>{{ $dodo->isAvailable() ? 'On · '.ucfirst($dodo->mode()) : (\App\Support\Setting::bool('gateway.dodo.enabled') ? 'Enabled · setup incomplete' : 'Off') }}</strong></div>
                     <div class="admin-stat"><span>Wallet</span><strong>Always on</strong></div>
                 </div>
                 <div class="admin-note admin-note-info">

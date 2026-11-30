@@ -27,7 +27,12 @@
     @if ($order->status === 'pending_payment')
         <div class="panel">
             <h2>Payment</h2>
-            @if ($checkout)
+            @if ($checkout && ! empty($checkout['payload']['checkout_url']))
+                {{-- Hosted payment page (Dodo Payments): paid only after our server re-checks it with the provider. --}}
+                <p>Pay <strong>{{ \App\Support\Money::inr($order->payableMinor()) }}</strong> on the secure {{ $gateways[$checkout['gateway']]->label() }} page. Your order is confirmed only after we verify the payment on our servers.</p>
+                <a class="auth-submit" id="pay-button" href="{{ $checkout['payload']['checkout_url'] }}" rel="noopener">Pay {{ \App\Support\Money::inr($order->payableMinor()) }}</a>
+                <p class="muted small">Already paid? It can take a minute to confirm — refresh this page. Please do not pay twice.</p>
+            @elseif ($checkout && $checkout['gateway'] === 'razorpay')
                 <p>Pay <strong>{{ \App\Support\Money::inr($order->payableMinor()) }}</strong> securely. Your order is confirmed only after we verify the payment on our servers.</p>
                 <form id="verify-form" method="POST" action="{{ route('dashboard.orders.verify', [$order, $checkout['gateway']]) }}">
                     @csrf
@@ -74,6 +79,13 @@
                 </div>
             @else
                 <x-empty-state title="Online payment unavailable" text="No payment method is enabled yet. Contact Sales or top up your wallet to complete this order." action="Contact Sales" :action-url="route('contact')" />
+            @endif
+            @if ($checkout && count($gateways) > 1)
+                <p class="muted small">Or pay with:
+                    @foreach (collect($gateways)->except($checkout['gateway']) as $key => $gateway)
+                        <a href="{{ route('dashboard.orders.show', ['order' => $order, 'gateway' => $key]) }}">{{ $gateway->label() }}</a>
+                    @endforeach
+                </p>
             @endif
             <form method="POST" action="{{ route('dashboard.orders.cancel', $order) }}" onsubmit="return confirm('Cancel this order?')" class="inline-form">
                 @csrf @method('DELETE')

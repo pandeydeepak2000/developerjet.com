@@ -137,7 +137,7 @@
                                 <input type="radio" name="payment_method" value="{{ $key }}" data-pay-route="online" @checked($payDefault === $key)>
                                 <span class="pay-option__body">
                                     <strong>{{ $gateway->label() }}@if ($gateway->mode() === 'test') <span class="badge badge-warn">Test mode</span>@endif</strong>
-                                    <small>UPI, cards and netbanking · Powered by {{ config('payments.razorpay_powered_by', 'JixPay') }}</small>
+                                    <small>{{ $gateway->description() }}</small>
                                 </span>
                                 @if ($gstLabel)<span class="pay-option__tag">{{ $gstLabel }}</span>@endif
                             </label>

@@ -1,10 +1,10 @@
 # Project status - DeveloperJet
 
-Last updated: 2026-11-28. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
+Last updated: 2026-11-30. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
 
 ## Current verified baseline
 
-- Full suite (2026-11-30, after the header, signup and wallet checkout changes): 504 passed / 4671 assertions.
+- Full suite (2026-11-30, after adding Dodo Payments): 517 tests, 4785 assertions; the one gateway-list test that expected Razorpay only was updated for Dodo and the payment tests rerun green (43 passed).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -19,6 +19,7 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 | Catalogue | Built | Owner-approved monthly prices for Hermes CLI, Hermes Workspace, n8n, OpenClaw, Bundle (Prime ₹4,149 / Power ₹5,249 / Ultra ₹7,099), Docker VPS, Node.js, AI All-Access. Yearly = 12 × monthly. Claude Code, quarterly and half-yearly prices pending |
 | Cart, checkout, GST by payment route, billing details | Built | Razorpay orders +GST (default 18%), full-wallet orders GST-free |
 | Razorpay | Built | Signature + webhook + reconciliation tested with fakes; no real-money end-to-end test recorded. Refunds recorded manually. PTSure removed |
+| Dodo Payments | Built, off by default | Hosted checkout + API re-check + signed webhooks, tested with fakes only; not verified with a real Dodo account. Amount/currency differences are held for review |
 | Wallet | Built | Append-only ledger, staff-verified top-ups, admin customer picker |
 | Orders, invoices, credit notes | Built | State machine, timeline, idempotent placement, dompdf invoices |
 | Subscriptions, renewals, cancellation | Built | `billing:run` daily; price snapshots; no proration engine by design; automatic expiry off |
@@ -53,7 +54,7 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 - Install scripts for Hermes Workspace, OpenClaw and the Bundle (run on a test VPS first).
 - Run customer root password change, customer reinstall, reboot and n8n reset login on a test VPS (not on a customer server).
 - Node.js through a full Deploy on a VPS.
-- A real Razorpay payment end to end; real Telegram delivery; SMTP confirmation on production.
+- A real Razorpay payment end to end; a Dodo Payments test-mode payment (INR pay-what-you-want product, tax behaviour); real Telegram delivery; SMTP confirmation on production.
 - Proxmox / own hypervisor for power off/on, browser console and OS reinstall from the panel (needs a dedicated server).
 - Supplier API adapters (only from official docs + authorised credentials).
 
@@ -94,3 +95,14 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - Sign-up offers a Personal or a Business account (migration `account_type`, `tax_id`). A business account needs a company name; in India a GSTIN is required, elsewhere an optional tax / VAT ID. The profile keeps the GSTIN required for Indian business accounts. The tax ID reaches the order snapshot and the invoice.
   - Checkout selects the wallet by default. When the balance is short it shows the missing amount and an "Add funds" button (wallet page with the amount filled in), and Place order waits; online payment can still be chosen. The server refuses a wallet order the balance cannot cover. Wallet top-ups are still manual (staff-verified).
   - Full suite 504 / 4671. Production needs `php artisan migrate --force`.
+- 2026-11-30 follow-up (owner request):
+  - AI All-Access hidden while it is not on sale: `config/features.php` → `ai_all_access` false hides the menu link, home spotlight, family card, comparison column, plans-page section and `/ai-all-access` (404), and blocks adding its plans to the cart. Existing services and the `/docs` article stay. Set it to true and run `php artisan config:cache` to sell it again.
+  - Sign-up and Profile billing show one "GST / VAT / Tax ID" field (`tax_number`): stored as the GSTIN for India (required for a business there) and as the tax / VAT ID elsewhere (optional).
+  - Register page: story column stays beside the longer form, Terms/Privacy line, current next-step copy.
+  - Customer emails: sender and header/footer are forced to "DeveloperJet" when the server's APP_NAME is "Laravel" or MAIL_FROM_NAME is empty or an unexpanded `${APP_NAME}` (the "$" customers saw). Password reset uses a DeveloperJet-branded email; forgot password checked end to end in the browser (link, new password, sign-in).
+  - Dodo Payments: see the next entry.
+- 2026-11-30 Dodo Payments (owner request), off by default:
+  - Admin → Settings → Payments → Dodo Payments: enable, test/live mode, API key and webhook secret (encrypted), one "pay what you want" INR product ID, and the name shown at checkout. It appears at checkout only when enabled, fully set up, and the key matches the mode (`dodo_test_` = test host, `dodo_live_` = live host).
+  - Flow: Place order → Dodo checkout session (`POST /checkouts`, the order amount on that product, order number in metadata) → Dodo's hosted page → back to `/dashboard/orders/{order}/return/dodo`. The return page re-reads the payment with `GET /payments/{id}` and checks it belongs to the order's session. Signed webhooks (`/webhooks/dodo`; Standard Webhooks, 5-minute window) also settle it, once. Migration adds `payment_attempts.checkout_url`.
+  - Safety: if Dodo reports a different amount (e.g. its own tax as Merchant of Record) or a currency other than INR, the order is not marked paid and is held for staff review with an admin alert. No reconciliation job (no documented lookup by session); Dodo retries webhooks.
+  - Tested with a faked Dodo API only (`DodoPaymentsTest`, 8 tests). Not verified with a real Dodo account: the owner still has to confirm with Dodo that an INR pay-what-you-want product works (their docs list it for USD/GBP/EUR) and how their tax affects our 18% GST, then run a test-mode payment.

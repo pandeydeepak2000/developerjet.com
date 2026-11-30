@@ -66,7 +66,8 @@
         </div>
     </section>
 
-    {{-- C. AI All-Access spotlight --}}
+    {{-- C. AI All-Access spotlight (hidden while AI All-Access is not on sale: config/features.php) --}}
+    @if (\App\Support\Features::aiAllAccess())
     <section class="dj-section dj-section--surface" aria-labelledby="aa-home-title">
         <div class="dj-container dj-spot">
             <div class="dj-spot__copy">
@@ -88,6 +89,7 @@
             </figure>
         </div>
     </section>
+    @endif
 
     {{-- D. How DeveloperJet works --}}
     <section class="dj-section" aria-labelledby="how-title">

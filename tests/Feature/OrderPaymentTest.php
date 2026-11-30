@@ -287,13 +287,13 @@ class OrderPaymentTest extends TestCase
         $this->assertSame(OrderStatus::AWAITING_PROVISIONING, $order->fresh()->status);
     }
 
-    public function test_only_razorpay_and_wallet_exist_ptsure_was_removed(): void
+    public function test_gateways_are_razorpay_and_dodo_ptsure_was_removed(): void
     {
         $this->approve('hermes-cli-launch');
         $user = $this->customer();
         $order = $this->placeOrder($user);
 
-        $this->assertSame(['razorpay'], array_keys(app(GatewayManager::class)->all()));
+        $this->assertSame(['razorpay', 'dodo'], array_keys(app(GatewayManager::class)->all())); // Dodo added 2026-11-30 (off by default)
         $this->get(route('dashboard.orders.show', ['order' => $order, 'gateway' => 'ptsure']))->assertOk()->assertDontSee('PTSure');
         $this->call('POST', '/webhooks/ptsure', [], [], [], [], '{}')->assertNotFound();
         $this->actingAs($this->staff())->get(route('admin.settings.edit'))->assertOk()->assertDontSee('PTSure');

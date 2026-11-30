@@ -69,9 +69,27 @@ class AppServiceProvider extends ServiceProvider
         $this->applyMailSettings();
     }
 
+    /**
+     * Brand name in customer emails. A server .env with APP_NAME=Laravel, or MAIL_FROM_NAME='${APP_NAME}' that was never
+     * expanded, made emails show "Laravel" or a literal "$" as the sender and in the header/footer (2026-11-30).
+     */
+    public static function brandSafe(?string $name): bool
+    {
+        $name = trim((string) $name);
+
+        return $name !== '' && ! str_contains($name, '$') && ! in_array(strtolower($name), ['laravel', 'example'], true);
+    }
+
     /** Admin-configured SMTP overrides the environment mailer only when a host has been saved. */
     private function applyMailSettings(): void
     {
+        if (! self::brandSafe(config('app.name'))) {
+            Config::set('app.name', 'DeveloperJet');
+        }
+        if (! self::brandSafe(config('mail.from.name'))) {
+            Config::set('mail.from.name', 'DeveloperJet');
+        }
+
         if ($this->app->runningUnitTests() || ! Schema::hasTable('settings') || ! Setting::has('smtp.host')) {
             return;
         }
@@ -85,7 +103,8 @@ class AppServiceProvider extends ServiceProvider
         Config::set('mail.mailers.smtp.scheme', $enc === 'ssl' ? 'smtps' : 'smtp');
         if ($from = Setting::get('smtp.from_address')) {
             Config::set('mail.from.address', $from);
-            Config::set('mail.from.name', Setting::get('smtp.from_name', 'DeveloperJet'));
+            $fromName = Setting::get('smtp.from_name', 'DeveloperJet');
+            Config::set('mail.from.name', self::brandSafe($fromName) ? $fromName : 'DeveloperJet');
         }
     }
 }

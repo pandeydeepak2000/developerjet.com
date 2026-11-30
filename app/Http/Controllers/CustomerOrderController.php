@@ -14,7 +14,7 @@ use Illuminate\View\View;
 
 class CustomerOrderController extends Controller
 {
-    public function show(Request $request, Order $order, GatewayManager $gateways, PaymentService $payments): View
+    public function show(Request $request, Order $order, GatewayManager $gateways, PaymentService $payments): View|RedirectResponse
     {
         $this->authorize('view', $order);
         $order->load('items', 'events', 'invoices');
@@ -28,6 +28,11 @@ class CustomerOrderController extends Controller
             } catch (OrderException|GatewayUnavailableException $e) {
                 session()->now('error', $e->getMessage());
             }
+        }
+
+        // Hosted page gateways (Dodo): straight after "Place order" go to the provider's payment page.
+        if ($checkout !== null && $request->boolean('pay') && ! empty($checkout['payload']['checkout_url'])) {
+            return redirect()->away($checkout['payload']['checkout_url']);
         }
 
         return view('dashboard.order-show', [
@@ -54,6 +59,25 @@ class CustomerOrderController extends Controller
         }
 
         return redirect()->route('dashboard.orders.show', $order)->with('success', 'Payment verified. Thank you!');
+    }
+
+    /** Back from a hosted payment page. Only the provider's API (or a signed webhook) can mark the order paid. */
+    public function returned(Request $request, Order $order, string $gateway, PaymentService $payments): RedirectResponse
+    {
+        $this->authorize('view', $order);
+        $paymentId = $request->query('payment_id');
+
+        try {
+            $result = $payments->confirmReturn($order, $gateway, is_string($paymentId) && $paymentId !== '' ? $paymentId : null);
+        } catch (OrderException|GatewayUnavailableException $e) {
+            return redirect()->route('dashboard.orders.show', $order)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('dashboard.orders.show', $order)->with(...match ($result) {
+            'paid' => ['success', 'Payment verified. Thank you!'],
+            'failed' => ['error', 'The payment did not go through. No order was charged — you can try again or pay another way.'],
+            default => ['status', 'We are confirming your payment with the payment provider. This page will show it as paid within a few minutes — no need to pay again.'],
+        });
     }
 
     public function cancel(Request $request, Order $order, OrderService $orders): RedirectResponse

@@ -49,7 +49,7 @@
     "isEntry": true
   },
   "resources/css/admin.css": {
-    "file": "assets/admin-BFv_YxaS.css",
+    "file": "assets/admin-DaZoimis.css",
     "src": "resources/css/admin.css",
     "isEntry": true
   },
@@ -74,12 +74,12 @@
     "isEntry": true
   },
   "resources/css/site.css": {
-    "file": "assets/site-DL2slzG8.css",
+    "file": "assets/site-DYdrCx0s.css",
     "src": "resources/css/site.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Dw3c2ehQ.js",
+    "file": "assets/app-OU9JPsQ9.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

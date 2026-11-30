@@ -9,6 +9,7 @@ class GatewayManager
     {
         return [
             'razorpay' => app(RazorpayGateway::class),
+            'dodo' => app(DodoGateway::class),
         ];
     }
 

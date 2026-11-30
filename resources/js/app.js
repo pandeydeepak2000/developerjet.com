@@ -224,28 +224,24 @@ document.querySelectorAll('[data-ai-choice]').forEach((box) => {
     sync();
 });
 
-// Registration: Business shows company + country; India asks for a GSTIN, other countries an optional tax / VAT ID.
-// Hidden sections are disabled so their inputs are not submitted.
+// Registration: Business shows company, country and one "GST / VAT / Tax ID" field: required for India (GSTIN),
+// optional elsewhere. Hidden business fields are disabled so they are not submitted for a personal account.
 document.querySelectorAll('[data-account-type]').forEach((form) => {
     const business = form.querySelector('[data-business-fields]');
     const country = form.querySelector('[data-business-country]');
-    const india = form.querySelector('[data-tax-india]');
-    const other = form.querySelector('[data-tax-other]');
+    const tax = form.querySelector('[data-tax-input]');
+    const hint = form.querySelector('[data-tax-hint]');
     if (!business || !country) return;
-    const show = (el, on) => {
-        if (!el) return;
-        el.hidden = !on;
-        el.querySelectorAll('input, select').forEach((input) => { input.disabled = !on; });
-    };
     const sync = () => {
         const isBusiness = form.querySelector('input[name=account_type]:checked')?.value === 'business';
-        show(business, isBusiness);
-        if (isBusiness) {
-            show(india, country.value === 'IN');
-            show(other, country.value !== 'IN');
+        const india = country.value === 'IN';
+        business.hidden = !isBusiness;
+        business.querySelectorAll('input, select').forEach((input) => { input.disabled = !isBusiness; });
+        if (tax) {
+            tax.required = isBusiness && india;
+            tax.placeholder = india ? '27ABCDE1234F1Z5' : 'e.g. GB123456789';
         }
-        const gstin = india?.querySelector('input');
-        if (gstin) gstin.required = isBusiness && country.value === 'IN';
+        if (hint) hint.textContent = india ? '(required for India)' : '(optional)';
         const company = business.querySelector('input[name=billing_company]');
         if (company) company.required = isBusiness;
     };

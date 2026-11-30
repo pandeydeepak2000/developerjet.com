@@ -10,6 +10,9 @@ interface PaymentGateway
 
     public function label(): string;
 
+    /** One line under the option at checkout. */
+    public function description(): string;
+
     /** Enabled by admin AND fully usable (configured + integration verified). */
     public function isAvailable(): bool;
 
@@ -24,12 +27,13 @@ interface PaymentGateway
     /** Verify the signed checkout response. A browser redirect alone is never proof of payment. */
     public function verifyCheckout(array $payload): bool;
 
-    public function verifyWebhook(string $rawBody, ?string $signature): bool;
+    /** @param  array<string, ?string>  $headers  extra signed headers some gateways need (e.g. webhook-id, webhook-timestamp) */
+    public function verifyWebhook(string $rawBody, ?string $signature, array $headers = []): bool;
 
     /**
      * Normalise a webhook body.
      *
-     * @return array{type: string, gateway_order_id: ?string, payment_id: ?string, amount_minor: ?int, success: bool, failed: bool, reason: ?string}|null
+     * @return array{type: string, gateway_order_id: ?string, payment_id: ?string, amount_minor: ?int, currency?: ?string, success: bool, failed: bool, reason: ?string}|null
      */
     public function parseWebhook(array $payload): ?array;
 

@@ -1,5 +1,6 @@
 {{-- Product chooser table. $keys = product keys from config/product_matrix.php, $current = highlighted key (optional). --}}
 @php($current = $current ?? null)
+@php($keys = \App\Support\Features::matrixKeys($keys))
 <div class="dj-table-wrap" role="region" aria-label="Product comparison" tabindex="0">
     <table class="dj-table">
         <caption class="sr-only">Comparison of DeveloperJet products</caption>

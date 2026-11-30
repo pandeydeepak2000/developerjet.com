@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Plan;
+use App\Support\Features;
 use App\Support\ProductFamilies;
 use Illuminate\View\View;
 
@@ -46,6 +47,8 @@ class MarketingController extends Controller
     /** AI All-Access (BYOK workspace, coming soon). Draft plans come from the DB; none can be bought. */
     public function aiAllAccess(): View
     {
+        abort_unless(Features::aiAllAccess(), 404); // hidden while not on sale (config/features.php)
+
         $plans = Plan::with(['prices', 'resourceProfile'])->active()->where('visibility', 'public')
             ->whereHas('category', fn ($q) => $q->where('slug', 'ai-all-access')->where('is_active', true))
             ->orderBy('sort_order')->get();

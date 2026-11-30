@@ -36,9 +36,24 @@ class PaymentService
         }
 
         $attempt = $order->attempts()->where('gateway', $gatewayKey)->where('status', 'created')
-            ->where('amount_minor', $amount)->whereNotNull('gateway_order_id')->latest('id')->first();
+            ->where('amount_minor', $amount)->whereNotNull('gateway_order_id')
+            // Hosted pages are reused only while fresh (provider sessions expire); a late payment on an older session
+            // still settles through its webhook.
+            ->when($gateway instanceof HostedCheckoutGateway, fn ($q) => $q->whereNotNull('checkout_url')->where('created_at', '>', now()->subMinutes(60)))
+            ->latest('id')->first();
 
-        if (! $attempt) {
+        if (! $attempt && $gateway instanceof HostedCheckoutGateway) {
+            $attempt = $order->attempts()->create([
+                'gateway' => $gatewayKey, 'mode' => $gateway->mode(), 'amount_minor' => $amount, 'currency' => $order->currency,
+            ]);
+            try {
+                $session = $gateway->createCheckout($order, $amount, $attempt);
+            } catch (GatewayUnavailableException $e) {
+                $attempt->update(['status' => 'failed', 'failure_reason' => 'Checkout session could not be created']);
+                throw $e;
+            }
+            $attempt->update(['gateway_order_id' => $session['id'], 'checkout_url' => $session['url']]);
+        } elseif (! $attempt) {
             $gatewayOrderId = $gateway->createOrder($order, $amount);
             $attempt = $order->attempts()->create([
                 'gateway' => $gatewayKey, 'mode' => $gateway->mode(), 'amount_minor' => $amount,
@@ -67,15 +82,58 @@ class PaymentService
         return $this->settle($attempt, (string) $payload['razorpay_payment_id'], $attempt->amount_minor);
     }
 
+    /**
+     * Customer came back from a hosted payment page (Dodo). The redirect proves nothing: the payment is re-read from the
+     * provider's API and must belong to this order's checkout session.
+     *
+     * @return 'paid'|'pending'|'failed'
+     */
+    public function confirmReturn(Order $order, string $gatewayKey, ?string $paymentId): string
+    {
+        $gateway = $this->gateways->get($gatewayKey);
+        if (! $gateway instanceof HostedCheckoutGateway) {
+            throw new GatewayUnavailableException('Unknown payment gateway.');
+        }
+
+        if (! $paymentId) {
+            return $order->fresh()->status === S::PENDING_PAYMENT ? 'pending' : 'paid';
+        }
+
+        $payment = $gateway->fetchPayment($paymentId);
+        $attempt = $payment && $payment['session_id']
+            ? $order->attempts()->where('gateway', $gatewayKey)->where('gateway_order_id', $payment['session_id'])->first()
+            : null;
+
+        if (! $attempt) {
+            Audit::log('payment.return_unmatched', $order, ['gateway' => $gatewayKey], $order->user_id);
+            throw new OrderException('We could not match this payment to your order. If money was debited, our team will reconcile it; contact support if needed.');
+        }
+
+        return match ($payment['status']) {
+            'succeeded' => $payment['amount_minor'] !== null
+                ? ($this->settle($attempt, $payment['id'], $payment['amount_minor'], $payment['currency'])->status === 'verified' ? 'paid' : 'pending')
+                : 'pending',
+            'failed', 'cancelled' => tap('failed', fn () => $this->fail($attempt, $payment['reason'] ?: 'Payment '.$payment['status'])),
+            default => 'pending',
+        };
+    }
+
     /** Idempotent: repeated calls (callback + webhook + reconciliation) fulfil the order once. */
-    public function settle(PaymentAttempt $attempt, string $paymentId, int $amountMinor): PaymentAttempt
+    public function settle(PaymentAttempt $attempt, string $paymentId, int $amountMinor, ?string $currency = null): PaymentAttempt
     {
         try {
-            $result = DB::transaction(function () use ($attempt, $paymentId, $amountMinor) {
+            $result = DB::transaction(function () use ($attempt, $paymentId, $amountMinor, $currency) {
                 $locked = PaymentAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
 
                 if ($locked->status === 'verified') {
                     return [$locked, false];
+                }
+
+                // A different currency (e.g. a Dodo product not priced in INR) is never treated as paid.
+                if ($currency !== null && strtoupper($currency) !== strtoupper((string) $locked->currency)) {
+                    $locked->update(['status' => 'amount_mismatch', 'gateway_payment_id' => $paymentId, 'failure_reason' => "Expected {$locked->currency} {$locked->amount_minor}, received ".mb_substr(strtoupper($currency), 0, 3)." {$amountMinor}"]);
+
+                    return [$locked, 'mismatch'];
                 }
 
                 if ($amountMinor !== $locked->amount_minor) {
@@ -97,7 +155,7 @@ class PaymentService
 
         if ($outcome === 'mismatch') {
             $this->orders->event($locked->order, 'payment', null, null, 'Payment amount mismatch — held for manual review.', null, true);
-            $this->notifier->admin('payment_failure', "attempt:{$locked->id}:mismatch", "Amount mismatch on {$locked->order->number}: expected ".Money::inr($locked->amount_minor).', gateway reported '.Money::inr($amountMinor).'.');
+            $this->notifier->admin('payment_failure', "attempt:{$locked->id}:mismatch", "Amount mismatch on {$locked->order->number} ({$locked->gateway}): expected ".Money::inr($locked->amount_minor).', gateway reported '.($currency !== null && strtoupper($currency) !== 'INR' ? mb_substr(strtoupper($currency), 0, 3).' '.$amountMinor : Money::inr($amountMinor)).'.');
         } elseif ($outcome === true) {
             $this->orders->markPaid($locked->order, $locked, $locked->gateway);
         }
@@ -117,11 +175,11 @@ class PaymentService
     }
 
     /** @return array{0: int, 1: string} HTTP status + message */
-    public function handleWebhook(string $gatewayKey, string $rawBody, ?string $signature, ?string $eventId): array
+    public function handleWebhook(string $gatewayKey, string $rawBody, ?string $signature, ?string $eventId, array $headers = []): array
     {
         $gateway = $this->gateways->get($gatewayKey);
 
-        if (! $gateway->verifyWebhook($rawBody, $signature)) {
+        if (! $gateway->verifyWebhook($rawBody, $signature, $headers)) {
             Audit::log('webhook.rejected', null, ['gateway' => $gatewayKey]);
 
             return [400, 'invalid signature'];
@@ -151,7 +209,7 @@ class PaymentService
                 }
 
                 if ($event['success'] && $event['payment_id'] && $event['amount_minor'] !== null) {
-                    $this->settle($attempt, $event['payment_id'], $event['amount_minor']);
+                    $this->settle($attempt, $event['payment_id'], $event['amount_minor'], $event['currency'] ?? null);
                 } elseif ($event['failed']) {
                     $this->fail($attempt, $event['reason']);
                 }

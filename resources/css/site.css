@@ -667,9 +667,14 @@ body.dj-drawer-open { overflow: hidden; }
 .dj-body .auth-support-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; padding: 0; border: 0; background: none; color: var(--dj-muted); font-size: .9375rem; }
 .dj-body .auth-support-line .dj-icon { color: var(--dj-blue); }
 .dj-body .field-error { color: #B91C1C; font-size: .9375rem; }
+/* The register form grows with the Business fields: keep the story beside it instead of leaving an empty column. */
+.dj-body .auth-page-register .auth-story { position: sticky; top: calc(var(--dj-header-h, 72px) + 24px); }
+.dj-body .auth-terms { margin: 10px 0 0; color: var(--dj-muted); font-size: .875rem; line-height: 1.5; text-align: center; }
+.dj-body .auth-terms a { color: var(--dj-blue-700); font-weight: 600; }
 @media (max-width: 1023px) {
     .dj-body .auth-page { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
     .dj-body .auth-story { padding-top: 0; }
+    .dj-body .auth-page-register .auth-story { position: static; }
 }
 @media (max-width: 680px) { .dj-body .auth-card { padding: 24px; } }
 .dj-body .refund-side-note a { font-size: 1rem; }

@@ -15,7 +15,8 @@
 <body class="dj-body">
     <a class="skip-link" href="#main-content">Skip to content</a>
     @php
-        $navProducts = config('navigation.products');
+        $navProducts = \App\Support\Features::navProducts();
+        $navQuick = config('navigation.header') ?? []; // never null, even while a deploy runs with an old config cache
         $navUrl = fn (array $l) => route($l[1], $l[2] ?? []).($l[5] ? '#'.$l[5] : '');
         $productsActive = request()->routeIs('hermes*', 'n8n', 'ai-all-access', 'product.show', 'services.show', 'digital-services', 'compare.*', 'business-automation*', 'ai-app-hosting');
     @endphp
@@ -56,7 +57,7 @@
                             </div>
                         </div>
                     </li>
-                    @foreach (config('navigation.header') as [$label, $routeName, $param, $paths])
+                    @foreach ($navQuick as [$label, $routeName, $param, $paths])
                         <li class="dj-nav__quick"><a class="dj-nav__link" href="{{ route($routeName, $param ?? []) }}" @if (request()->is(...$paths)) aria-current="page" @endif>{{ $label }}</a></li>
                     @endforeach
                     <li><a class="dj-nav__link" href="{{ route('plans') }}" @if (request()->routeIs('plans')) aria-current="page" @endif>Pricing</a></li>

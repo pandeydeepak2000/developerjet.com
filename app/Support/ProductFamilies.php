@@ -14,7 +14,9 @@ class ProductFamilies
     /** @return array<string, array> keyed by family key, each with an added `url` and `from_minor` (int|null). */
     public static function all(bool $homeOnly = false): array
     {
-        $families = array_filter(config('product_families', []), fn ($f) => ! $homeOnly || ($f['home'] ?? false));
+        $hidden = Features::hiddenCategories();
+        $families = array_filter(config('product_families', []), fn ($f) => (! $homeOnly || ($f['home'] ?? false))
+            && array_diff($f['categories'] ?? [], $hidden) === ($f['categories'] ?? []));
         $slugs = array_values(array_unique(array_merge(...array_values(array_map(fn ($f) => $f['categories'] ?? [], $families)))));
 
         $approved = $slugs ? Plan::with(['prices', 'category'])->active()->where('price_status', 'approved')

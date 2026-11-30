@@ -9,13 +9,9 @@
             <input name="billing_company" value="{{ old('billing_company', $user->billing_company) }}" maxlength="150" autocomplete="organization" @if ($isBusiness) required @endif>
             @error('billing_company', 'billing')<span class="field-error">{{ $message }}</span>@enderror
         </label>
-        <label>GSTIN <small class="muted">({{ $isBusiness ? 'required for a business in India' : 'India only, optional' }})</small>
-            <input name="gstin" value="{{ old('gstin', $user->gstin) }}" maxlength="15" placeholder="27ABCDE1234F1Z5" autocomplete="off" style="text-transform:uppercase">
-            @error('gstin', 'billing')<span class="field-error">{{ $message }}</span>@enderror
-        </label>
-        <label>Tax / VAT ID <small class="muted">(outside India, optional)</small>
-            <input name="tax_id" value="{{ old('tax_id', $user->tax_id) }}" maxlength="40" autocomplete="off" style="text-transform:uppercase">
-            @error('tax_id', 'billing')<span class="field-error">{{ $message }}</span>@enderror
+        <label>GST / VAT / Tax ID <small class="muted">({{ $isBusiness ? 'required for a business in India' : 'optional' }})</small>
+            <input name="tax_number" value="{{ old('tax_number', $user->gstin ?: $user->tax_id) }}" maxlength="40" placeholder="GSTIN for India, VAT / tax ID elsewhere" autocomplete="off" style="text-transform:uppercase">
+            @if ($taxError = $errors->billing->first('gstin') ?: $errors->billing->first('tax_id'))<span class="field-error">{{ $taxError }}</span>@endif
         </label>
         <label class="span-2">Street address
             <input name="billing_address" value="{{ old('billing_address', $user->billing_address) }}" maxlength="500" required autocomplete="street-address" placeholder="Flat / building, street, area">

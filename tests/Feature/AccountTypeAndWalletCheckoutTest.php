@@ -51,8 +51,9 @@ class AccountTypeAndWalletCheckoutTest extends TestCase
         $this->get('/register')->assertOk()
             ->assertSee('name="account_type" value="personal"', false)
             ->assertSee('name="account_type" value="business"', false)
-            ->assertSee('name="gstin"', false)
-            ->assertSee('name="tax_id"', false);
+            ->assertSee('GST / VAT / Tax ID')
+            ->assertSee('name="tax_number"', false)
+            ->assertDontSee('name="gstin"', false);
     }
 
     public function test_personal_account_is_the_default_and_stores_no_company(): void
@@ -68,14 +69,15 @@ class AccountTypeAndWalletCheckoutTest extends TestCase
     public function test_business_account_in_india_needs_a_valid_gstin(): void
     {
         $this->register(['account_type' => 'business', 'billing_company' => 'Asha Labs', 'billing_country' => 'IN'])
-            ->assertSessionHasErrors(['gstin' => 'A GSTIN is required for a business account in India.']);
+            ->assertSessionHasErrors(['gstin' => 'A GST / VAT / Tax ID is required for a business account in India (your 15-character GSTIN).']);
         $this->register(['account_type' => 'business', 'billing_company' => 'Asha Labs', 'billing_country' => 'IN', 'gstin' => 'NOTAGSTIN'])
             ->assertSessionHasErrors('gstin');
         $this->register(['account_type' => 'business', 'billing_country' => 'IN', 'gstin' => '27ABCDE1234F1Z5'])
             ->assertSessionHasErrors('billing_company');
         $this->assertSame(0, User::count());
 
-        $this->register(['account_type' => 'business', 'billing_company' => 'Asha Labs', 'billing_country' => 'IN', 'gstin' => '27abcde 1234f1z5', 'tax_id' => 'IGNORED1'])
+        // The form sends one field, tax_number; for India it is stored as the GSTIN.
+        $this->register(['account_type' => 'business', 'billing_company' => 'Asha Labs', 'billing_country' => 'IN', 'tax_number' => '27abcde 1234f1z5'])
             ->assertRedirect(route('verification.notice'));
         $user = User::where('email', 'asha@example.com')->firstOrFail();
         $this->assertSame(['business', 'Asha Labs', 'IN', '27ABCDE1234F1Z5', null], [$user->account_type, $user->billing_company, $user->billing_country, $user->gstin, $user->tax_id]);
@@ -89,7 +91,7 @@ class AccountTypeAndWalletCheckoutTest extends TestCase
         $this->assertSame(['business', 'GB', null, null], [$user->account_type, $user->billing_country, $user->gstin, $user->tax_id]);
 
         $this->post('/logout');
-        $this->register(['email' => 'vat@example.com', 'account_type' => 'business', 'billing_company' => 'Acme GmbH', 'billing_country' => 'DE', 'tax_id' => 'de 123456789'])
+        $this->register(['email' => 'vat@example.com', 'account_type' => 'business', 'billing_company' => 'Acme GmbH', 'billing_country' => 'DE', 'tax_number' => 'de 123456789'])
             ->assertRedirect(route('verification.notice'));
         $this->assertSame('DE123456789', User::where('email', 'vat@example.com')->value('tax_id'));
     }
@@ -104,7 +106,7 @@ class AccountTypeAndWalletCheckoutTest extends TestCase
             ->assertSessionHasErrors('gstin', null, 'billing');
         $this->assertSame('27ABCDE1234F1Z5', $user->fresh()->gstin);
 
-        $this->put(route('dashboard.profile.billing'), $address + ['billing_country' => 'AE', 'tax_id' => 'TRN-100200300'])->assertSessionHasNoErrors();
+        $this->put(route('dashboard.profile.billing'), $address + ['billing_country' => 'AE', 'tax_number' => 'TRN-100200300'])->assertSessionHasNoErrors();
         $fresh = $user->fresh();
         $this->assertSame(['AE', null, 'TRN-100200300'], [$fresh->billing_country, $fresh->gstin, $fresh->tax_id]);
 

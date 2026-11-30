@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Plan;
+use App\Support\Features;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsFixtures;
@@ -33,7 +34,7 @@ class RedesignTest extends TestCase
         $html = $this->get('/')->assertOk()->getContent();
 
         $this->assertSame(1, substr_count($html, 'id="mega-products"'));
-        foreach (config('navigation.products') as $group => $def) {
+        foreach (Features::navProducts() as $group => $def) {
             $this->assertStringContainsString('>'.$group.'</p>', $html);
             foreach ($def['links'] as $link) {
                 $this->assertStringContainsString('<strong>'.e($link[0]).'</strong>', $html);
@@ -111,6 +112,7 @@ class RedesignTest extends TestCase
 
     public function test_plan_grids_never_exceed_three_columns(): void
     {
+        config(['features.ai_all_access' => true]);
         foreach (['/', '/plans', '/hermes-cli', '/ai-all-access'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
             $this->assertDoesNotMatchRegularExpression('/dj-plan-grid--([4-9]|\d{2,})/', $html, $path);
@@ -119,6 +121,7 @@ class RedesignTest extends TestCase
 
     public function test_home_shows_product_family_cards_and_no_plan_cards(): void
     {
+        config(['features.ai_all_access' => true]);
         $html = $this->get('/')->assertOk()->getContent();
 
         $this->assertSame(count(array_filter(config('product_families'), fn ($f) => $f['home'])), substr_count($html, 'class="dj-family"'));

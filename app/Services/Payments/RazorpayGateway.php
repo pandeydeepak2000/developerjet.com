@@ -24,6 +24,12 @@ class RazorpayGateway implements PaymentGateway
         return 'Razorpay (UPI, cards, netbanking)';
     }
 
+    /** One line under the option at checkout. */
+    public function description(): string
+    {
+        return 'UPI, cards and netbanking · Powered by '.config('payments.razorpay_powered_by', 'JixPay');
+    }
+
     public function mode(): string
     {
         return Setting::get('gateway.razorpay.mode', 'test') === 'live' ? 'live' : 'test';
@@ -90,7 +96,7 @@ class RazorpayGateway implements PaymentGateway
         return hash_equals(hash_hmac('sha256', $orderId.'|'.$paymentId, $secret), $signature);
     }
 
-    public function verifyWebhook(string $rawBody, ?string $signature): bool
+    public function verifyWebhook(string $rawBody, ?string $signature, array $headers = []): bool
     {
         $secret = Setting::get('gateway.razorpay.webhook_secret');
 

@@ -5,8 +5,8 @@ namespace Tests\Feature;
 use App\Mail\OtpMail;
 use App\Models\EmailOtp;
 use App\Models\User;
+use App\Notifications\CustomerResetPassword;
 use App\Services\OtpService;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -199,7 +199,7 @@ class AuthFlowTest extends TestCase
         $this->post('/forgot-password', ['email' => $user->email])->assertSessionHas('status');
         // Unknown email returns the same message (no enumeration) and sends nothing.
         $this->post('/forgot-password', ['email' => 'nobody@example.com'])->assertSessionHas('status');
-        Notification::assertSentTo($user, ResetPassword::class, 1);
+        Notification::assertSentTo($user, CustomerResetPassword::class, 1);
 
         $token = Password::createToken($user);
         $this->post('/reset-password', [

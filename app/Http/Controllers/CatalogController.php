@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ProductCategory;
+use App\Support\Features;
 use App\Support\ProductFamilies;
 use Illuminate\View\View;
 
@@ -28,7 +29,7 @@ class CatalogController extends Controller
     public function index(): View
     {
         return view('pages.plans', [
-            'categories' => ProductCategory::where('is_active', true)
+            'categories' => ProductCategory::where('is_active', true)->whereNotIn('slug', Features::hiddenCategories())
                 ->with(['plans' => fn ($q) => $q->active()->with(['prices', 'resourceProfile'])])
                 ->orderBy('sort_order')->get(),
             'families' => ProductFamilies::all(),

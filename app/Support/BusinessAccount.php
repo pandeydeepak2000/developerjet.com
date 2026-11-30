@@ -18,9 +18,16 @@ class BusinessAccount
 
     public const GSTIN_REGEX = '/^[0-9]{2}[A-Z0-9]{13}$/';
 
-    /** Upper-case and strip spaces from the tax numbers before validation. */
+    /**
+     * Upper-case and strip spaces from the tax numbers before validation. The forms show ONE field, "GST / VAT / Tax ID"
+     * (`tax_number`); it is stored as the GSTIN for India and as the tax / VAT ID for every other country.
+     */
     public static function normalise(Request $request): void
     {
+        if ($request->has('tax_number')) {
+            $number = $request->input('tax_number');
+            $request->merge($request->input('billing_country') === 'IN' ? ['gstin' => $number] : ['tax_id' => $number]);
+        }
         foreach (['gstin', 'tax_id'] as $field) {
             if (filled($request->input($field))) {
                 $request->merge([$field => strtoupper(preg_replace('/\s+/', '', (string) $request->input($field)))]);
@@ -50,8 +57,8 @@ class BusinessAccount
     public static function messages(): array
     {
         return [
-            'gstin.required_if' => 'A GSTIN is required for a business account in India.',
-            'gstin.regex' => 'Enter a valid 15-character GSTIN, e.g. 27ABCDE1234F1Z5.',
+            'gstin.required_if' => 'A GST / VAT / Tax ID is required for a business account in India (your 15-character GSTIN).',
+            'gstin.regex' => 'For India, enter a valid 15-character GSTIN, e.g. 27ABCDE1234F1Z5.',
             'tax_id.regex' => 'Use letters, numbers, dots, slashes or hyphens only (4 to 40 characters).',
             'billing_company.required' => 'Enter your company or business name.',
         ];

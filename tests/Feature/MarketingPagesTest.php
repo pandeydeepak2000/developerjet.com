@@ -19,7 +19,7 @@ class MarketingPagesTest extends TestCase
     public function test_marketing_pages_are_available(): void
     {
         $sectionCounts = [
-            '/' => 8,          // Redesign: hero, categories, featured plans, how it works, platform, comparison, FAQ, CTA
+            '/' => 7,          // Redesign: hero, categories, how it works, platform, comparison, FAQ, CTA (AI All-Access spotlight hidden, config/features.php)
             '/hermes' => 3,
             '/hermes-cli' => 9,  // Product template: hero, pricing, how, features, capabilities, scope, comparison, FAQ, CTA
             '/hermes-workspace' => 9,

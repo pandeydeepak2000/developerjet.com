@@ -23,7 +23,7 @@
                 </label>
                 <label class="account-type__option">
                     <input type="radio" name="account_type" value="business" @checked($accountType === 'business')>
-                    <span><x-icon name="layers" :size="18" /> <strong>Business</strong><small>Company invoices with GST / tax ID</small></span>
+                    <span><x-icon name="layers" :size="18" /> <strong>Business</strong><small>For a company, with GST / VAT / Tax ID</small></span>
                 </label>
             </fieldset>
             @error('account_type')<p class="field-error">{{ $message }}</p>@enderror
@@ -41,16 +41,11 @@
                 </select>
                 @error('billing_country')<p class="field-error">{{ $message }}</p>@enderror
 
-                <div data-tax-india @if ($regCountry !== 'IN') hidden @endif>
-                    <label for="register-gstin">GSTIN <small>(required in India)</small></label>
-                    <input id="register-gstin" type="text" name="gstin" value="{{ old('gstin') }}" maxlength="15" placeholder="27ABCDE1234F1Z5" autocomplete="off" style="text-transform:uppercase" @error('gstin') aria-invalid="true" aria-describedby="err-gstin" @enderror>
-                    @error('gstin')<p class="field-error" id="err-gstin">{{ $message }}</p>@enderror
-                </div>
-                <div data-tax-other @if ($regCountry === 'IN') hidden @endif>
-                    <label for="register-taxid">Tax / VAT ID <small>(optional)</small></label>
-                    <input id="register-taxid" type="text" name="tax_id" value="{{ old('tax_id') }}" maxlength="40" autocomplete="off" style="text-transform:uppercase" @error('tax_id') aria-invalid="true" aria-describedby="err-taxid" @enderror>
-                    @error('tax_id')<p class="field-error" id="err-taxid">{{ $message }}</p>@enderror
-                </div>
+                @php($taxError = $errors->first('gstin') ?: $errors->first('tax_id'))
+                <label for="register-tax">GST / VAT / Tax ID <small data-tax-hint>{{ $regCountry === 'IN' ? '(required for India)' : '(optional)' }}</small></label>
+                <input id="register-tax" type="text" name="tax_number" value="{{ old('tax_number') }}" maxlength="40" autocomplete="off" style="text-transform:uppercase"
+                    placeholder="{{ $regCountry === 'IN' ? '27ABCDE1234F1Z5' : 'e.g. GB123456789' }}" data-tax-input @if ($taxError) aria-invalid="true" aria-describedby="err-tax" @endif>
+                @if ($taxError)<p class="field-error" id="err-tax">{{ $taxError }}</p>@endif
             </div>
 
             <label for="register-name">Your name</label>
@@ -80,6 +75,7 @@
             </div>
 
             <button class="auth-submit" type="submit"><span class="btn-label">Create account</span><span class="btn-spinner" aria-hidden="true"></span></button>
+            <p class="auth-terms">By creating an account you agree to our <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms</a> and <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         </form>
         <p class="auth-switch">Already have an account? <a href="{{ route('login') }}">Log in</a></p>
     @elseif ($mode === 'forgot')

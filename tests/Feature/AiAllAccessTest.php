@@ -7,6 +7,7 @@ use App\Models\Plan;
 use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Services\WalletService;
+use App\Support\Features;
 use Database\Seeders\AiAccessSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsFixtures;
@@ -26,6 +27,7 @@ class AiAllAccessTest extends TestCase
     {
         parent::setUp();
         $this->bootFixtures();
+        config(['features.ai_all_access' => true]); // hidden on the live site for now (config/features.php); these tests cover selling it
     }
 
     public function test_four_approved_plans_with_owner_prices_and_yearly_twelve_times_monthly(): void
@@ -170,5 +172,28 @@ class AiAllAccessTest extends TestCase
 
         $this->assertTrue(DocArticle::where('slug', 'ai-all-access')->where('is_published', true)->exists());
         $this->get('/docs/ai-all-access')->assertOk()->assertSee('does <strong>not</strong> include ChatGPT Plus', false)->assertSee('ANTHROPIC_BASE_URL');
+    }
+
+    public function test_switched_off_it_is_hidden_everywhere_and_cannot_be_bought(): void
+    {
+        config(['features.ai_all_access' => false]); // the live setting since 2026-11-30
+        $this->assertFalse(Features::aiAllAccess());
+
+        $this->get('/ai-all-access')->assertNotFound();
+        $home = $this->get('/')->assertOk()->getContent();
+        $this->assertStringNotContainsString('AI All-Access', $home);
+        $this->assertStringNotContainsString('href="'.url('/ai-all-access').'"', $home);
+        $this->get('/plans')->assertOk()->assertDontSee('id="cat-ai-all-access"', false)->assertDontSee('ai-access-team');
+        $this->get('/compare')->assertOk()->assertDontSee('AI All-Access');
+
+        $plan = Plan::where('slug', 'ai-access-team')->firstOrFail();
+        $this->assertFalse($plan->canBePurchased());
+        $this->actingAs($this->customer())->post('/cart', ['plan' => 'ai-access-team', 'billing_interval' => 'monthly'])
+            ->assertSessionHas('error', 'This plan is not available to purchase yet.');
+
+        // Switching it back on restores the page and purchasing.
+        config(['features.ai_all_access' => true]);
+        $this->get('/ai-all-access')->assertOk();
+        $this->assertTrue($plan->fresh()->canBePurchased());
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Features;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -111,7 +112,16 @@ class Plan extends Model
     /** A plan can be added to a cart only when flagged purchasable and a monthly price exists. */
     public function canBePurchased(): bool
     {
-        return $this->is_active && $this->is_purchasable && ! $this->isComingSoon() && $this->listPrice('monthly') !== null;
+        return $this->is_active && $this->is_purchasable && ! $this->isComingSoon() && $this->listPrice('monthly') !== null
+            && ! $this->inHiddenCategory();
+    }
+
+    /** True while the plan's product is switched off in config/features.php (e.g. AI All-Access, 2026-11-30). */
+    public function inHiddenCategory(): bool
+    {
+        $hidden = Features::hiddenCategories();
+
+        return $hidden !== [] && in_array($this->category?->slug, $hidden, true);
     }
 
     /** True for kinds listed in NOT_SELLABLE_KINDS (none at the moment): requestable, never buyable. */

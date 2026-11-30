@@ -82,6 +82,14 @@ class SettingsController extends Controller
                 ['gateway.razorpay.key_secret', 'Key secret', 'secret', 'nullable|string|max:200'],
                 ['gateway.razorpay.webhook_secret', 'Webhook secret', 'secret', 'nullable|string|max:200'],
             ]],
+            'dodo' => ['title' => 'Dodo Payments', 'note' => 'Shown at checkout only when enabled here with an API key and a product. In the Dodo dashboard create ONE one-time product with "Pay what you want" switched on, priced in INR, and paste its product ID below; every order is charged its own amount on that product. Webhook URL: '.url('/webhooks/dodo').' — subscribe to payment.succeeded, payment.failed and payment.cancelled, then paste the signing secret (whsec_…). Dodo is a Merchant of Record and may add its own tax: if the amount Dodo reports differs from the order amount (or is not in INR), the order is NOT marked paid and is held for staff review. Test in Test mode first; not verified against a live account yet.', 'fields' => [
+                ['gateway.dodo.enabled', 'Enable Dodo Payments at checkout', 'checkbox', 'nullable|boolean'],
+                ['gateway.dodo.mode', 'Mode', 'select', 'nullable|in:test,live', ['test' => 'Test (test.dodopayments.com)', 'live' => 'Live (live.dodopayments.com)'], 'test'],
+                ['gateway.dodo.api_key', 'API key (dodo_test_… or dodo_live_…)', 'secret', 'nullable|string|max:300'],
+                ['gateway.dodo.webhook_secret', 'Webhook signing secret (whsec_…)', 'secret', 'nullable|string|max:300'],
+                ['gateway.dodo.product_id', 'Pay-what-you-want product ID (e.g. pdt_…)', 'text', 'nullable|string|max:100|regex:/^[A-Za-z0-9_-]+$/'],
+                ['gateway.dodo.label', 'Name shown at checkout', 'text', 'nullable|string|max:80', null, 'Dodo Payments'],
+            ]],
             'telegram' => ['title' => 'Telegram alerts', 'fields' => array_merge([
                 ['telegram.bot_token', 'Bot token', 'secret', 'nullable|string|max:200'],
                 ['telegram.chat_id', 'Admin chat ID', 'text', 'nullable|string|max:60'],
@@ -123,7 +131,7 @@ class SettingsController extends Controller
     /** Settings tabs: key => [label, short description, section keys]. One tab is shown at a time. */
     public const GROUPS = [
         'business' => ['Business & invoices', 'Company details, invoice numbering, tax and sales contact', ['company', 'tax', 'sales']],
-        'payments' => ['Payments', 'Razorpay online payments and the customer wallet', ['razorpay']],
+        'payments' => ['Payments', 'Razorpay, Dodo Payments and the customer wallet', ['razorpay', 'dodo']],
         'billing' => ['Billing & renewals', 'Renewal invoices, reminders, grace period, cancellation', ['billing', 'lifecycle']],
         'email' => ['Email & alerts', 'SMTP email, Telegram alerts and email templates', ['smtp', 'telegram', 'templates']],
         'support' => ['Support', 'Ticket SLA targets and assignment emails', ['support']],

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\Features;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsFixtures;
 use Tests\TestCase;
@@ -46,9 +47,10 @@ class MobileNavigationTest extends TestCase
         $html = $this->get('/')->assertOk()->getContent();
         $drawer = substr($html, strpos($html, 'id="primary-menu"'));
 
-        foreach (array_keys(config('navigation.products')) as $group) {
+        $groups = Features::navProducts();
+        foreach (array_keys($groups) as $group) {
             $this->assertStringContainsString('<summary>'.e($group), $drawer, $group);
-            foreach (config('navigation.products')[$group]['links'] as $link) {
+            foreach ($groups[$group]['links'] as $link) {
                 $this->assertStringContainsString(e($link[0]), $drawer, $link[0]);
             }
         }
@@ -59,7 +61,7 @@ class MobileNavigationTest extends TestCase
 
     public function test_drawer_renders_on_every_public_page(): void
     {
-        foreach (['/', '/plans', '/docs', '/cart', '/login', '/register', '/ai-all-access', '/digital-services', '/compare', '/contact'] as $path) {
+        foreach (['/', '/plans', '/docs', '/cart', '/login', '/register', '/digital-services', '/compare', '/contact'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
             $this->assertStringContainsString('id="primary-menu"', $html, $path);
             $this->assertGreaterThan(strpos($html, '</header>'), strpos($html, 'id="primary-menu"'), $path);
