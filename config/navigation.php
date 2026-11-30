@@ -12,6 +12,17 @@
  | NavigationTest asserts uniqueness, so add new links here rather than duplicating them in the layout.
  */
 return [
+    /*
+     | Quick links shown in the header next to the Products menu (owner request 2026-11-30: "product rahega, par
+     | Hermes, n8n upar mention kar do"). They repeat three Products entries on purpose; the mega menu itself stays
+     | unique. [label, route name, route parameter|null, URL paths that mark it active]
+     */
+    'header' => [
+        ['n8n', 'n8n', null, ['n8n']],
+        ['Hermes', 'hermes', null, ['hermes', 'hermes-cli', 'hermes-workspace']],
+        ['OpenClaw', 'product.show', 'openclaw', ['openclaw']],
+    ],
+
     'products' => [
         'AI Products' => [
             'icon' => 'spark',

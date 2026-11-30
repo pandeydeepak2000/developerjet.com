@@ -110,7 +110,7 @@
             </main>
 
             <footer class="app-foot">
-                <span>© {{ date('Y') }} DeveloperJet · AmbitionHost Pvt. Ltd.</span>
+                <span>© {{ date('Y') }} DeveloperJet</span>
                 <span><a href="{{ route('terms') }}">Terms</a><a href="{{ route('privacy') }}">Privacy</a><a href="{{ route('refund') }}">Refund policy</a><a href="{{ route('contact') }}">Contact</a></span>
             </footer>
         </div>

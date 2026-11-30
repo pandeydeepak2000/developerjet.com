@@ -52,7 +52,7 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function store(Request $request, CartService $carts, OrderService $orders): RedirectResponse
+    public function store(Request $request, CartService $carts, OrderService $orders, WalletService $wallets): RedirectResponse
     {
         $data = $request->validate([
             'billing_name' => ['nullable', 'string', 'max:120'],
@@ -69,6 +69,13 @@ class CheckoutController extends Controller
         $cart = $carts->current();
         $summary = $carts->summary($cart);
         $setup = $this->setupChoices($request, $summary);
+
+        // Wallet chosen but the balance is short: never turn it into a part-wallet order the customer did not pick.
+        if (($data['payment_method'] ?? null) === 'wallet' && $summary['lines'] && $summary['unavailable'] === 0
+            && $wallets->walletFor($request->user())->balance_minor < $orders->computeLines($summary, true)['total']) {
+            return back()->withInput($request->except('setup'))
+                ->with('error', 'Your wallet balance is not enough for this order. Add funds to your wallet, or choose online payment.');
+        }
 
         try {
             $order = $orders->place($request->user(), $summary, $this->billingSnapshot($request->user(), $data), $token, $request->boolean('use_wallet') || ($data['payment_method'] ?? null) === 'wallet', null, $setup);
@@ -111,6 +118,8 @@ class CheckoutController extends Controller
             'billing_state' => $user->billing_state,
             'billing_country' => $user->billing_country,
             'gstin' => $user->gstin ?: ($data['gstin'] ?? null),
+            'tax_id' => $user->tax_id,
+            'account_type' => $user->account_type,
         ], fn ($v) => $v !== null && $v !== '');
     }
 

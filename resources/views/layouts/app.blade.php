@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0B1736">
-    <meta name="description" content="@yield('meta_description', 'DeveloperJet runs AI agents, automation and developer tools on dedicated VPS servers, set up for you with full root access, clear billing and real support. Powered by AmbitionHost Pvt. Ltd.')">
+    <meta name="description" content="@yield('meta_description', 'DeveloperJet runs AI agents, automation and developer tools on dedicated VPS servers, set up for you with full root access, clear billing and real support.')">
     <title>@yield('title', 'DeveloperJet') · DeveloperJet</title>
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="icon" type="image/png" href="{{ asset('images/logo-mark.png') }}">
@@ -56,8 +56,10 @@
                             </div>
                         </div>
                     </li>
+                    @foreach (config('navigation.header') as [$label, $routeName, $param, $paths])
+                        <li class="dj-nav__quick"><a class="dj-nav__link" href="{{ route($routeName, $param ?? []) }}" @if (request()->is(...$paths)) aria-current="page" @endif>{{ $label }}</a></li>
+                    @endforeach
                     <li><a class="dj-nav__link" href="{{ route('plans') }}" @if (request()->routeIs('plans')) aria-current="page" @endif>Pricing</a></li>
-                    <li><a class="dj-nav__link" href="{{ route('docs.index') }}" @if (request()->routeIs('docs.*')) aria-current="page" @endif>Documentation</a></li>
                     <li><a class="dj-nav__link" href="{{ route('contact') }}" @if (request()->routeIs('contact')) aria-current="page" @endif>Support</a></li>
                 </ul>
             </nav>
@@ -76,7 +78,6 @@
                     </form>
                 @else
                     <a class="dj-nav__link dj-login" href="{{ route('login') }}">Login</a>
-                    <a class="dj-btn dj-btn--primary dj-btn--sm dj-hide-sm" href="{{ route('register') }}">Get Started</a>
                 @endauth
                 <button class="dj-burger" type="button" aria-expanded="false" aria-controls="primary-menu" aria-label="Open menu" data-menu-toggle>
                     <x-icon name="menu" :size="24" class="dj-burger__open" />
@@ -102,8 +103,8 @@
                 </details>
             @endforeach
             <ul class="dj-drawer__plain">
+                <li><a href="{{ route('hermes') }}">Hermes</a></li>
                 <li><a href="{{ route('plans') }}">Pricing</a></li>
-                <li><a href="{{ route('docs.index') }}">Documentation</a></li>
                 <li><a href="{{ route('contact') }}">Support</a></li>
                 <li><a href="{{ route('cart.index') }}">Cart @if ($cartCount > 0)({{ $cartCount }})@endif</a></li>
             </ul>
@@ -116,7 +117,6 @@
                     </form>
                 @else
                     <a class="dj-btn dj-btn--secondary" href="{{ route('login') }}"><x-icon name="user" :size="18" /> Customer Login</a>
-                    <a class="dj-btn dj-btn--primary" href="{{ route('register') }}">Get Started</a>
                 @endauth
             </div>
         </div>
@@ -133,7 +133,9 @@
                 <div class="dj-footer__brand">
                     <a href="{{ route('home') }}" aria-label="DeveloperJet home"><img src="{{ asset('images/logo.png') }}" alt="DeveloperJet" width="156" height="44"></a>
                     <p>AI agents, automation and developer tools on dedicated VPS servers — set up by our team, billed and supported in one place.</p>
-                    <p class="dj-footer__company">Powered by AmbitionHost Pvt. Ltd.</p>
+                    @guest
+                        <a class="dj-btn dj-btn--primary dj-footer__cta" href="{{ route('register') }}">Get Started</a>
+                    @endguest
                 </div>
                 @foreach (['AI Products', 'Developer Hosting', 'Digital Services'] as $group)
                     <div class="dj-footer__col">
@@ -161,7 +163,7 @@
                 </div>
             </div>
             <div class="dj-footer__bottom">
-                <span>© {{ date('Y') }} DeveloperJet · AmbitionHost Pvt. Ltd. All rights reserved.</span>
+                <span>© {{ date('Y') }} DeveloperJet. All rights reserved.</span>
                 <span class="dj-footer__legal">
                     <a href="{{ route('terms') }}">Terms</a>
                     <a href="{{ route('privacy') }}">Privacy</a>

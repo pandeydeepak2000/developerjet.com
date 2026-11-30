@@ -224,12 +224,48 @@ document.querySelectorAll('[data-ai-choice]').forEach((box) => {
     sync();
 });
 
+// Registration: Business shows company + country; India asks for a GSTIN, other countries an optional tax / VAT ID.
+// Hidden sections are disabled so their inputs are not submitted.
+document.querySelectorAll('[data-account-type]').forEach((form) => {
+    const business = form.querySelector('[data-business-fields]');
+    const country = form.querySelector('[data-business-country]');
+    const india = form.querySelector('[data-tax-india]');
+    const other = form.querySelector('[data-tax-other]');
+    if (!business || !country) return;
+    const show = (el, on) => {
+        if (!el) return;
+        el.hidden = !on;
+        el.querySelectorAll('input, select').forEach((input) => { input.disabled = !on; });
+    };
+    const sync = () => {
+        const isBusiness = form.querySelector('input[name=account_type]:checked')?.value === 'business';
+        show(business, isBusiness);
+        if (isBusiness) {
+            show(india, country.value === 'IN');
+            show(other, country.value !== 'IN');
+        }
+        const gstin = india?.querySelector('input');
+        if (gstin) gstin.required = isBusiness && country.value === 'IN';
+        const company = business.querySelector('input[name=billing_company]');
+        if (company) company.required = isBusiness;
+    };
+    form.addEventListener('change', sync);
+    sync();
+});
+
 // Checkout: Razorpay shows the total with GST, wallet shows the GST-free total.
 const payOptions = document.querySelector('[data-pay-options]');
 if (payOptions) {
+    const placeOrder = document.querySelector('[data-place-order]');
+    const shortHint = document.querySelector('[data-wallet-short-hint]');
     const syncReview = () => {
-        const route = payOptions.querySelector('input[name=payment_method]:checked')?.dataset.payRoute || 'online';
+        const checked = payOptions.querySelector('input[name=payment_method]:checked');
+        const route = checked?.dataset.payRoute || 'online';
         document.querySelectorAll('[data-review]').forEach((dl) => { dl.hidden = dl.dataset.review !== route; });
+        // Wallet selected but the balance is short: Place order waits until funds are added or online payment is chosen.
+        const blocked = route === 'wallet' && checked?.hasAttribute('data-wallet-short');
+        if (placeOrder) placeOrder.disabled = blocked;
+        if (shortHint) shortHint.hidden = !blocked;
     };
     payOptions.addEventListener('change', syncReview);
     syncReview();

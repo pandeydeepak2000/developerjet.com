@@ -52,7 +52,7 @@ class MobileNavigationTest extends TestCase
                 $this->assertStringContainsString(e($link[0]), $drawer, $link[0]);
             }
         }
-        foreach (['Pricing', 'Documentation', 'Support', 'Cart', 'Customer Login', 'Get Started'] as $label) {
+        foreach (['Hermes', 'Pricing', 'Support', 'Cart', 'Customer Login'] as $label) {
             $this->assertStringContainsString($label, $drawer, $label);
         }
     }

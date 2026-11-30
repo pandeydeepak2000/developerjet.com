@@ -48,12 +48,21 @@ class NavigationStructureTest extends TestCase
         foreach (['AI All-Access', 'Hermes CLI', 'Hermes Workspace', 'n8n Automation Hosting', 'OpenClaw', 'AI Complete Bundle',
             'Claude Code Hosting', 'Docker VPS Hosting', 'Node.js Hosting', 'Compare Developer Products',
             'WordPress Development', 'Laravel Development', 'Web Development', 'SEO Services', 'Website Maintenance', 'Business Automation',
-            'Pricing', 'Documentation', 'Support'] as $label) {
+            'Pricing', 'Support'] as $label) {
             $this->assertStringContainsString($label, $nav, $label);
         }
         $this->assertStringContainsString('Cart', $html);
         $this->assertStringContainsString('>Login<', $html);
-        $this->assertStringContainsString('Get Started', $html);
+        // Owner request 2026-11-30: n8n, Hermes and OpenClaw as quick links next to Products; Documentation and
+        // Get Started moved to the footer.
+        foreach (['>n8n<', '>Hermes<', '>OpenClaw<'] as $quick) {
+            $this->assertStringContainsString($quick, Str::after($nav, 'dj-mega__foot'), $quick);
+        }
+        $this->assertStringNotContainsString('>Documentation<', $nav);
+        $this->assertStringNotContainsString('Get Started', Str::between($html, '<header', '</header>'));
+        $footer = Str::after($html, '<footer class="dj-footer"');
+        $this->assertStringContainsString('Get Started', $footer);
+        $this->assertStringContainsString('href="'.route('docs.index').'"', $footer);
 
         $this->assertStringNotContainsString('Cloud VPS', $html);
         $this->assertStringNotContainsString('Managed vs Unmanaged', $nav.$this->drawer($html));
@@ -65,8 +74,11 @@ class NavigationStructureTest extends TestCase
     {
         $html = $this->get('/')->getContent();
 
-        $nav = $this->hrefs($this->headerNav($html));
-        $this->assertSame(array_values(array_unique($nav)), $nav, 'Duplicate destination in the header menu');
+        // The Products mega menu lists each destination once; the n8n / Hermes / OpenClaw quick links repeat three on purpose.
+        $mega = $this->hrefs(Str::between($html, 'id="mega-products"', 'dj-mega__foot'));
+        $this->assertSame(array_values(array_unique($mega)), $mega, 'Duplicate destination in the Products menu');
+        $top = $this->hrefs(Str::after($this->headerNav($html), 'dj-mega__foot'));
+        $this->assertSame(array_values(array_unique($top)), $top, 'Duplicate top-level header link');
 
         $drawer = $this->hrefs($this->drawer($html));
         $this->assertSame(array_values(array_unique($drawer)), $drawer, 'Duplicate destination in the mobile drawer');

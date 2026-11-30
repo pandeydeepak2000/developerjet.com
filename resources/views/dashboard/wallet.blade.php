@@ -10,7 +10,7 @@
         <x-stat-card label="Balance" :value="\App\Support\Money::inr($wallet->balance_minor)" note="Credits are added only after verification." />
     </div>
 
-    <div class="panel sales-card">
+    <div class="panel sales-card" id="add-funds">
         <h2>Contact our Sales Team to add funds</h2>
         <p class="muted">Funds are added manually. Pay as instructed by our team, then submit a request below. We credit your wallet only after we independently verify the payment.</p>
         @if ($phone)
@@ -20,7 +20,7 @@
         @endif
         <form method="POST" action="{{ route('dashboard.wallet.topup') }}" class="form-grid" data-loading-form>
             @csrf
-            <label>Amount (₹)<input type="number" name="amount" min="1" step="0.01" required value="{{ old('amount') }}"></label>
+            <label>Amount (₹)<input type="number" name="amount" min="1" step="0.01" required value="{{ old('amount', ctype_digit((string) request('amount')) && (int) request('amount') <= 1000000 ? (int) request('amount') : '') }}"></label>
             <label>Payment reference (optional)<input name="payment_reference" maxlength="120" value="{{ old('payment_reference') }}" placeholder="e.g. UTR / transaction ID"></label>
             <label class="span-2">Note (optional)<textarea name="note" rows="2" maxlength="500">{{ old('note') }}</textarea></label>
             <div class="span-2"><button class="button-primary" type="submit">Submit top-up request</button></div>

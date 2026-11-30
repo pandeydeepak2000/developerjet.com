@@ -39,7 +39,7 @@ class RedesignTest extends TestCase
                 $this->assertStringContainsString('<strong>'.e($link[0]).'</strong>', $html);
             }
         }
-        foreach (['>Pricing<', '>Documentation<', '>Support<', '>Login<', 'Get Started', 'aria-label="Cart, 0 items"'] as $needle) {
+        foreach (['>n8n<', '>Hermes<', '>OpenClaw<', '>Pricing<', '>Support<', '>Login<', 'Get Started', 'aria-label="Cart, 0 items"'] as $needle) {
             $this->assertStringContainsString($needle, $html);
         }
         $this->assertStringNotContainsString('announcement-bar', $html);

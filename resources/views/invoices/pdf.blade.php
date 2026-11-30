@@ -173,6 +173,7 @@
             {{ $customer['email'] ?? $invoice->user?->email }}@if (! empty($customer['phone'])) · {{ $customer['phone'] }}@endif
         </div>
         @if (! empty($customer['gstin']))<div style="margin-top: 3px;"><strong>GSTIN:</strong> {{ $customer['gstin'] }}</div>@endif
+        @if (! empty($customer['tax_id']))<div style="margin-top: 3px;"><strong>Tax / VAT ID:</strong> {{ $customer['tax_id'] }}</div>@endif
     </div>
 
     {{-- Items --}}

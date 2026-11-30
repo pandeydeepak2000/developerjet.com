@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Rules\ValidPhone;
 use App\Services\OtpService;
+use App\Support\BusinessAccount;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,14 +25,18 @@ class RegisterController extends Controller
     {
         // Normalise first so uniqueness is case-insensitive on every database collation.
         $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        BusinessAccount::normalise($request);
+        $request->mergeIfMissing(['account_type' => 'personal']);
+        $isBusiness = $request->input('account_type') === 'business';
 
         $data = $request->validate([
+            'account_type' => ['required', 'string', 'in:'.implode(',', array_keys(BusinessAccount::TYPES))],
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email:rfc', 'max:190', 'unique:users,email'],
             'phone_country' => ['required', 'string', 'in:'.implode(',', array_keys(config('phone.countries')))],
             'phone' => ['required', 'string', 'max:24', new ValidPhone],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
-        ]);
+        ] + BusinessAccount::rules($isBusiness), BusinessAccount::messages());
 
         $user = User::create([
             'name' => trim($data['name']),
@@ -39,6 +44,14 @@ class RegisterController extends Controller
             'phone' => PhoneNumber::normalise($data['phone_country'], $data['phone']),
             'password' => $data['password'],
         ]);
+        // Account type and tax numbers are not mass assignable; only the validated values are stored.
+        $user->forceFill($isBusiness ? [
+            'account_type' => 'business',
+            'billing_company' => trim($data['billing_company']),
+            'billing_country' => $data['billing_country'],
+            'gstin' => $data['billing_country'] === 'IN' ? $data['gstin'] : null,
+            'tax_id' => $data['billing_country'] !== 'IN' ? ($data['tax_id'] ?? null) : null,
+        ] : ['account_type' => 'personal'])->save();
 
         Auth::login($user); // fires Login event -> guest cart merge
         $request->session()->regenerate();

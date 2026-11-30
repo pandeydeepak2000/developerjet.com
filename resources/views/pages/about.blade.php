@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'About DeveloperJet')
-@section('meta_description', 'DeveloperJet, powered by AmbitionHost Pvt. Ltd., runs AI agents, automation and developer tools on dedicated VPS servers with setup done for you and clear billing.')
+@section('meta_description', 'DeveloperJet runs AI agents, automation and developer tools on dedicated VPS servers with setup done for you and clear billing.')
 
 @section('content')
     <section class="dj-phero" aria-labelledby="about-title">
@@ -9,7 +9,7 @@
             <div class="dj-phero__copy">
                 <p class="dj-eyebrow">About DeveloperJet</p>
                 <h1 id="about-title">Infrastructure for people who build with AI.</h1>
-                <p class="dj-lede">DeveloperJet makes the practical parts of running AI and developer tools lighter: choosing the right setup, getting a server prepared, and finding help when you need it. DeveloperJet is powered by AmbitionHost Pvt. Ltd.</p>
+                <p class="dj-lede">DeveloperJet makes the practical parts of running AI and developer tools lighter: choosing the right setup, getting a server prepared, and finding help when you need it.</p>
                 <div class="dj-actions">
                     <a class="dj-btn dj-btn--primary dj-btn--lg" href="{{ route('plans') }}">View plans <x-icon name="arrow-right" :size="18" /></a>
                     <a class="dj-btn dj-btn--secondary dj-btn--lg" href="{{ route('contact') }}">Contact us</a>

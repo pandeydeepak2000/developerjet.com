@@ -11,8 +11,48 @@
         <span class="auth-card-kicker">A GOOD PLACE TO BEGIN</span>
         <h2>Create your account</h2>
         <p class="auth-card-intro">We’ll email you a 6-digit code to verify your address before checkout.</p>
-        <form method="POST" action="{{ route('register') }}" class="auth-fields" data-loading-form novalidate>
+        <form method="POST" action="{{ route('register') }}" class="auth-fields" data-loading-form data-account-type novalidate>
             @csrf
+            @php($accountType = old('account_type', 'personal') === 'business' ? 'business' : 'personal')
+            @php($regCountry = old('billing_country', 'IN'))
+            <fieldset class="account-type">
+                <legend>Account type</legend>
+                <label class="account-type__option">
+                    <input type="radio" name="account_type" value="personal" @checked($accountType === 'personal')>
+                    <span><x-icon name="user" :size="18" /> <strong>Personal</strong><small>For yourself</small></span>
+                </label>
+                <label class="account-type__option">
+                    <input type="radio" name="account_type" value="business" @checked($accountType === 'business')>
+                    <span><x-icon name="layers" :size="18" /> <strong>Business</strong><small>Company invoices with GST / tax ID</small></span>
+                </label>
+            </fieldset>
+            @error('account_type')<p class="field-error">{{ $message }}</p>@enderror
+
+            <div class="account-business" data-business-fields @if ($accountType !== 'business') hidden @endif>
+                <label for="register-company">Company / business name</label>
+                <input id="register-company" type="text" name="billing_company" value="{{ old('billing_company') }}" autocomplete="organization" maxlength="150" @error('billing_company') aria-invalid="true" aria-describedby="err-company" @enderror>
+                @error('billing_company')<p class="field-error" id="err-company">{{ $message }}</p>@enderror
+
+                <label for="register-country">Country</label>
+                <select id="register-country" name="billing_country" autocomplete="country" data-business-country>
+                    @foreach (\App\Http\Controllers\CustomerProfileController::COUNTRIES as $code => $countryName)
+                        <option value="{{ $code }}" @selected($regCountry === $code)>{{ $countryName }}</option>
+                    @endforeach
+                </select>
+                @error('billing_country')<p class="field-error">{{ $message }}</p>@enderror
+
+                <div data-tax-india @if ($regCountry !== 'IN') hidden @endif>
+                    <label for="register-gstin">GSTIN <small>(required in India)</small></label>
+                    <input id="register-gstin" type="text" name="gstin" value="{{ old('gstin') }}" maxlength="15" placeholder="27ABCDE1234F1Z5" autocomplete="off" style="text-transform:uppercase" @error('gstin') aria-invalid="true" aria-describedby="err-gstin" @enderror>
+                    @error('gstin')<p class="field-error" id="err-gstin">{{ $message }}</p>@enderror
+                </div>
+                <div data-tax-other @if ($regCountry === 'IN') hidden @endif>
+                    <label for="register-taxid">Tax / VAT ID <small>(optional)</small></label>
+                    <input id="register-taxid" type="text" name="tax_id" value="{{ old('tax_id') }}" maxlength="40" autocomplete="off" style="text-transform:uppercase" @error('tax_id') aria-invalid="true" aria-describedby="err-taxid" @enderror>
+                    @error('tax_id')<p class="field-error" id="err-taxid">{{ $message }}</p>@enderror
+                </div>
+            </div>
+
             <label for="register-name">Your name</label>
             <input id="register-name" type="text" name="name" value="{{ old('name') }}" autocomplete="name" required maxlength="120" @error('name') aria-invalid="true" aria-describedby="err-name" @enderror>
             @error('name')<p class="field-error" id="err-name">{{ $message }}</p>@enderror

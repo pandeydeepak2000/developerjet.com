@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Rules\ValidPhone;
 use App\Support\Audit;
+use App\Support\BusinessAccount;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,21 +48,22 @@ class CustomerProfileController extends Controller
     /** Saved billing details used on every invoice (no user id is accepted from the request). */
     public function billing(Request $request): RedirectResponse
     {
-        if (filled($request->input('gstin'))) {
-            $request->merge(['gstin' => strtoupper(preg_replace('/\s+/', '', (string) $request->input('gstin')))]);
-        }
-        $data = $request->validateWithBag('billing', [
+        // GSTIN only for India, tax / VAT ID only elsewhere; a business account in India must keep its GSTIN.
+        BusinessAccount::normalise($request);
+        $user = $request->user();
+        $data = $request->validateWithBag('billing', BusinessAccount::rules($user->account_type === 'business') + [
             'billing_company' => ['nullable', 'string', 'max:150'],
-            'gstin' => ['nullable', 'string', 'regex:/^[0-9]{2}[A-Z0-9]{13}$/'],
+            'gstin' => ['nullable', 'string', 'regex:'.BusinessAccount::GSTIN_REGEX],
+            'tax_id' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9.\/-]{4,40}$/'],
             'billing_address' => ['required', 'string', 'max:500'],
             'billing_city' => ['required', 'string', 'max:80'],
             'billing_state' => ['required', 'string', 'max:80'],
             'billing_postcode' => ['required', 'string', 'max:12', 'regex:/^[A-Za-z0-9 -]{3,12}$/'],
             'billing_country' => ['required', 'string', 'in:'.implode(',', array_keys(self::COUNTRIES))],
-        ], ['gstin.regex' => 'Enter a valid 15-character GSTIN, e.g. 27ABCDE1234F1Z5.']);
+        ], BusinessAccount::messages());
 
-        $data['gstin'] = isset($data['gstin']) ? strtoupper($data['gstin']) : null;
-        $user = $request->user();
+        $data['gstin'] ??= null;
+        $data['tax_id'] ??= null;
         $user->forceFill($data);
         $changed = array_keys($user->getDirty());
         $user->save();

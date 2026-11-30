@@ -4,12 +4,18 @@
     @csrf @method('PUT')
     @isset($return)<input type="hidden" name="return" value="{{ $return }}">@endisset
     <div class="form-grid">
-        <label>Company name <small class="muted">(optional)</small>
-            <input name="billing_company" value="{{ old('billing_company', $user->billing_company) }}" maxlength="150" autocomplete="organization">
+        @php($isBusiness = $user->account_type === 'business')
+        <label>Company name <small class="muted">({{ $isBusiness ? 'business account' : 'optional' }})</small>
+            <input name="billing_company" value="{{ old('billing_company', $user->billing_company) }}" maxlength="150" autocomplete="organization" @if ($isBusiness) required @endif>
+            @error('billing_company', 'billing')<span class="field-error">{{ $message }}</span>@enderror
         </label>
-        <label>GSTIN <small class="muted">(optional, for a GST invoice)</small>
+        <label>GSTIN <small class="muted">({{ $isBusiness ? 'required for a business in India' : 'India only, optional' }})</small>
             <input name="gstin" value="{{ old('gstin', $user->gstin) }}" maxlength="15" placeholder="27ABCDE1234F1Z5" autocomplete="off" style="text-transform:uppercase">
             @error('gstin', 'billing')<span class="field-error">{{ $message }}</span>@enderror
+        </label>
+        <label>Tax / VAT ID <small class="muted">(outside India, optional)</small>
+            <input name="tax_id" value="{{ old('tax_id', $user->tax_id) }}" maxlength="40" autocomplete="off" style="text-transform:uppercase">
+            @error('tax_id', 'billing')<span class="field-error">{{ $message }}</span>@enderror
         </label>
         <label class="span-2">Street address
             <input name="billing_address" value="{{ old('billing_address', $user->billing_address) }}" maxlength="500" required autocomplete="street-address" placeholder="Flat / building, street, area">

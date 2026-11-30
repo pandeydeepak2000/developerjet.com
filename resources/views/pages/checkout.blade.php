@@ -99,16 +99,42 @@
                             <p class="billed-to__missing">No billing address yet. <a href="{{ $editBilling }}">Add it once</a> and it appears on all your invoices.</p>
                         @endif
                         @if ($bu->gstin)<p><span class="badge badge-neutral">GSTIN</span> {{ $bu->gstin }}</p>@endif
+                        @if ($bu->tax_id)<p><span class="badge badge-neutral">Tax / VAT ID</span> {{ $bu->tax_id }}</p>@endif
+                        @if ($bu->account_type === 'business' && $bu->billing_country === 'IN' && ! $bu->gstin)
+                            <p class="billed-to__missing">Business account: <a href="{{ $editBilling }}">add your GSTIN</a> so it appears on your GST invoice.</p>
+                        @endif
                     </div>
                 </div>
 
                 <div class="panel">
                     <h2>Payment method</h2>
                     @php($gstLabel = $gstPercent > 0 ? '+ '.rtrim(rtrim(number_format($gstPercent, 2), '0'), '.').'% GST' : null)
+                    {{-- Wallet is the default route (owner request 2026-11-30). When the balance is short, the wallet stays selected
+                         with an "Add funds" button and Place order waits; the customer can still switch to online payment. --}}
+                    @php($shortBy = $walletPricing ? max(0, $walletPricing['total'] - $wallet->balance_minor) : 0)
+                    @php($payDefault = old('payment_method', 'wallet'))
                     <div class="pay-options" data-pay-options>
+                        <label class="pay-option pay-option--wallet">
+                            <input type="radio" name="payment_method" value="wallet" data-pay-route="wallet" @if (! $walletCovers) data-wallet-short @endif @checked($payDefault === 'wallet' || ! $gateways)>
+                            <span class="pay-option__body">
+                                <strong>Wallet balance</strong>
+                                <small>{{ \App\Support\Money::inr($wallet->balance_minor) }} available
+                                    @if ($walletCovers) · covers this order @elseif ($walletPricing) · {{ \App\Support\Money::inr($shortBy) }} more needed @endif</small>
+                            </span>
+                            <span class="pay-option__tag is-good">No GST</span>
+                        </label>
+                        @unless ($walletCovers)
+                            <div class="wallet-short" data-wallet-short-note>
+                                <p><x-icon name="info" :size="16" /> <span>Your wallet balance is not enough for this order.
+                                    @if ($walletPricing) Add at least <strong>{{ \App\Support\Money::inr($shortBy) }}</strong>{{ $gateways ? ', or choose online payment below' : '' }}.@endif</span></p>
+                                <a class="dj-btn dj-btn--primary dj-btn--sm" href="{{ route('dashboard.wallet', $walletPricing ? ['amount' => (int) ceil($shortBy / 100)] : []) }}#add-funds">
+                                    <x-icon name="card" :size="16" /> Add funds
+                                </a>
+                            </div>
+                        @endunless
                         @foreach ($gateways as $key => $gateway)
                             <label class="pay-option">
-                                <input type="radio" name="payment_method" value="{{ $key }}" data-pay-route="online" @checked($loop->first)>
+                                <input type="radio" name="payment_method" value="{{ $key }}" data-pay-route="online" @checked($payDefault === $key)>
                                 <span class="pay-option__body">
                                     <strong>{{ $gateway->label() }}@if ($gateway->mode() === 'test') <span class="badge badge-warn">Test mode</span>@endif</strong>
                                     <small>UPI, cards and netbanking · Powered by {{ config('payments.razorpay_powered_by', 'JixPay') }}</small>
@@ -116,18 +142,9 @@
                                 @if ($gstLabel)<span class="pay-option__tag">{{ $gstLabel }}</span>@endif
                             </label>
                         @endforeach
-                        <label class="pay-option {{ $walletCovers ? '' : 'is-disabled' }}">
-                            <input type="radio" name="payment_method" value="wallet" data-pay-route="wallet" @disabled(! $walletCovers) @checked(! $gateways && $walletCovers)>
-                            <span class="pay-option__body">
-                                <strong>Wallet balance</strong>
-                                <small>{{ \App\Support\Money::inr($wallet->balance_minor) }} available
-                                    @unless ($walletCovers) · not enough for this order — <a href="{{ route('dashboard.wallet') }}">add funds</a>@endunless</small>
-                            </span>
-                            <span class="pay-option__tag is-good">No GST</span>
-                        </label>
                     </div>
                     @unless ($gateways)
-                        <div class="flash flash-info" role="note">Online payment is not enabled yet. Pay from your wallet, or place the order and pay it later.</div>
+                        <div class="flash flash-info" role="note">Online payment is not enabled yet. Add funds to your wallet to place this order.</div>
                     @endunless
                 </div>
             </div>
@@ -136,14 +153,14 @@
                 <h2>Review</h2>
                 @if ($pricing)
                     {{-- Two price views: online (with GST) and wallet (no GST). The selected payment method decides which is shown. --}}
-                    <dl data-review="online" @if (! $gateways && $walletCovers) hidden @endif>
+                    <dl data-review="online" hidden>
                         <div><dt>Subtotal</dt><dd>{{ \App\Support\Money::inr($pricing['subtotal']) }}</dd></div>
                         @if ($pricing['discount'])<div><dt>Discount</dt><dd>− {{ \App\Support\Money::inr($pricing['discount']) }}</dd></div>@endif
                         <div><dt>{{ $gstPercent > 0 ? 'GST ('.rtrim(rtrim(number_format($gstPercent, 2), '0'), '.').'%)' : 'Tax' }}</dt><dd>{{ $pricing['tax_configured'] ? \App\Support\Money::inr($pricing['tax']) : 'Not configured' }}</dd></div>
                         <div><dt><strong>Total</strong></dt><dd><strong>{{ \App\Support\Money::inr($pricing['total']) }}</strong></dd></div>
                     </dl>
                     @if ($walletPricing)
-                        <dl data-review="wallet" @unless (! $gateways && $walletCovers) hidden @endunless>
+                        <dl data-review="wallet">
                             <div><dt>Subtotal</dt><dd>{{ \App\Support\Money::inr($walletPricing['subtotal']) }}</dd></div>
                             @if ($walletPricing['discount'])<div><dt>Discount</dt><dd>− {{ \App\Support\Money::inr($walletPricing['discount']) }}</dd></div>@endif
                             <div><dt>GST</dt><dd>₹0 <small class="muted">(wallet)</small></dd></div>
@@ -159,7 +176,8 @@
                 @endunless
                 <label class="choice"><input type="checkbox" name="accept_terms" value="1" required> <span>I accept the <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms</a> and <a href="{{ route('refund') }}" target="_blank" rel="noopener">Refund Policy</a>.</span></label>
                 @if ($approved && $summary['unavailable'] === 0)
-                    <button class="auth-submit" type="submit">Place order</button>
+                    <button class="auth-submit" type="submit" data-place-order>Place order</button>
+                    <p class="muted small" data-wallet-short-hint hidden>Add funds to your wallet, or choose online payment, to place this order.</p>
                 @else
                     <button class="auth-submit auth-submit-disabled" type="button" disabled>Order unavailable</button>
                     <a class="auth-secondary-action" href="{{ route('contact') }}">Talk to Sales</a>
