@@ -40,8 +40,8 @@ class AgentHostingCatalogTest extends TestCase
         // Same VPS tier underneath: n8n "Flow" is the 4 vCPU / 8 GB "Edge" size at the owner's price.
         $flow = Plan::where('slug', 'n8n-edge')->with('resourceProfile')->firstOrFail();
         $this->assertSame('Flow', $flow->name);
-        $this->assertSame(139900, $flow->priceFor('monthly'));
-        $this->assertSame(139900 * 12, $flow->priceFor('yearly'));
+        $this->assertSame(154900, $flow->priceFor('monthly'));
+        $this->assertSame(154900 * 12, $flow->priceFor('yearly'));
         $this->assertSame([4, 8, 100, 'NVMe'], [$flow->resourceProfile->vcpu, $flow->resourceProfile->ram_gb, $flow->resourceProfile->disk_gb, $flow->resourceProfile->disk_type]);
         $this->assertTrue($flow->isApproved());
 
@@ -58,6 +58,49 @@ class AgentHostingCatalogTest extends TestCase
         // Placeholder plans that nobody ordered are hidden.
         $this->assertFalse((bool) Plan::where('slug', 'hermes-cli-launch')->value('is_active'));
         $this->assertFalse((bool) Plan::where('slug', 'docker-vps-a')->value('is_active'));
+    }
+
+    public function test_developerjet_prices_sit_about_ten_percent_above_ambitionhost_and_old_prices_move_up(): void
+    {
+        $expected = ['maple' => 799, 'aurora' => 1299, 'edge' => 1549, 'rise' => 2549, 'boost' => 3449,
+            'prime' => 4599, 'power' => 5799, 'ultra' => 7849, 'titan' => 10999, 'infinity' => 16549];
+        foreach (AgentHostingCatalogSeeder::AGENT_TIERS as $tier => $row) {
+            $ambition = AgentHostingCatalogSeeder::AMBITIONHOST_MONTHLY[$tier];
+            $this->assertSame($expected[$tier], $row[6], $tier);
+            $this->assertGreaterThan($ambition, $row[6], "{$tier} costs more on DeveloperJet than on AmbitionHost");
+            $this->assertLessThanOrEqual(ceil($ambition * 1.15), $row[6], "{$tier} is only about 10% more (rounded up to 49/99)");
+        }
+
+        // A live database seeded before 2026-12-03 still has the AmbitionHost prices.
+        $this->seed(AgentHostingCatalogSeeder::class);
+        $set = function (string $slug, int $monthly, ?int $yearly) {
+            $plan = Plan::where('slug', $slug)->firstOrFail();
+            $plan->prices()->where('billing_interval', 'monthly')->update(['amount_minor' => $monthly * 100]);
+            $plan->prices()->where('billing_interval', 'yearly')->update(['amount_minor' => $yearly === null ? null : $yearly * 100]);
+        };
+        $set('n8n-maple', 699, 699 * 12);
+        $set('hermes-workspace-power', 5249, 5249 * 12);
+        $set('ai-complete-bundle-ultra', 7099, 7099 * 12);
+        $set('nodejs-hosting-edge', 1399, 1399 * 12);
+        $set('openclaw-prime', 4500, 4500 * 12);  // an admin's own price
+        $set('n8n-edge', 1399, 15000);             // admin changed the yearly price
+
+        $this->seed(AgentHostingCatalogSeeder::class);
+        $price = fn (string $slug, string $interval = 'monthly') => Plan::with('prices')->where('slug', $slug)->firstOrFail()->priceFor($interval);
+
+        $this->assertSame(79900, $price('n8n-maple'));
+        $this->assertSame(79900 * 12, $price('n8n-maple', 'yearly'));
+        $this->assertSame(579900, $price('hermes-workspace-power'));
+        $this->assertSame(784900, $price('ai-complete-bundle-ultra'));
+        $this->assertSame(154900, $price('nodejs-hosting-edge'));
+        $this->assertSame(450000, $price('openclaw-prime'), 'Admin price kept.');
+        $this->assertSame(139900, $price('n8n-edge'), 'Edited plan left alone.');
+
+        // Running it again changes nothing.
+        $this->seed(AgentHostingCatalogSeeder::class);
+        $this->assertSame(79900, $price('n8n-maple'));
+
+        $this->get('/n8n')->assertOk()->assertSee('₹799')->assertDontSee('₹699');
     }
 
     public function test_seeder_never_overwrites_admin_edits_and_is_idempotent(): void
@@ -78,7 +121,7 @@ class AgentHostingCatalogTest extends TestCase
             ->assertSee('data-plan-carousel', false)
             ->assertSee('7 plans')
             ->assertSee('data-billing-toggle="annual"', false)
-            ->assertSee('₹16,788 billed for 12 months')
+            ->assertSee('₹18,588 billed for 12 months')
             ->assertDontSee('Save ₹0')
             ->assertSee('id="plan-n8n-edge"', false)
             ->assertSee('Next plans');
@@ -107,8 +150,8 @@ class AgentHostingCatalogTest extends TestCase
             ->whereHas('category', fn ($q) => $q->where('slug', 'ai-complete-bundle'))->orderBy('sort_order')->get();
         $this->assertSame(['Prime', 'Power', 'Ultra'], $plans->pluck('name')->all());
         $this->assertSame(['ai-complete-bundle-prime', 'ai-complete-bundle', 'ai-complete-bundle-ultra'], $plans->pluck('slug')->all());
-        $this->assertSame([414900, 524900, 709900], $plans->map(fn ($p) => $p->priceFor('monthly'))->all());
-        $this->assertSame([414900 * 12, 524900 * 12, 709900 * 12], $plans->map(fn ($p) => $p->priceFor('yearly'))->all());
+        $this->assertSame([459900, 579900, 784900], $plans->map(fn ($p) => $p->priceFor('monthly'))->all());
+        $this->assertSame([459900 * 12, 579900 * 12, 784900 * 12], $plans->map(fn ($p) => $p->priceFor('yearly'))->all());
         $this->assertSame([[10, 24, 300], [12, 32, 400], [16, 48, 500]], $plans->map(fn ($p) => [$p->resourceProfile->vcpu, $p->resourceProfile->ram_gb, $p->resourceProfile->disk_gb])->all());
         $this->assertSame(['Room for a growing stack', 'More memory for your tools', 'Expand your possibilities'], $plans->pluck('tagline')->all());
         foreach ($plans as $plan) {
@@ -118,7 +161,7 @@ class AgentHostingCatalogTest extends TestCase
         $this->assertTrue((bool) $plans[1]->is_featured);
 
         $this->get('/ai-complete-bundle')->assertOk()
-            ->assertSee(['₹4,149', '₹5,249', '₹7,099'])
+            ->assertSee(['₹4,599', '₹5,799', '₹7,849'])
             ->assertSee('dj-plan-grid--3', false)
             ->assertSee('data-billing-toggle="annual"', false)
             ->assertSee('48 GB')
@@ -147,8 +190,8 @@ class AgentHostingCatalogTest extends TestCase
 
         $power = Plan::with('prices')->findOrFail($old->id);
         $this->assertSame('Power', $power->name);
-        $this->assertSame(524900, $power->priceFor('monthly'));
-        $this->assertSame(524900 * 12, $power->priceFor('yearly'));
+        $this->assertSame(579900, $power->priceFor('monthly'));
+        $this->assertSame(579900 * 12, $power->priceFor('yearly'));
 
         // A bundle the admin repriced keeps its price and name.
         $power->forceFill(['name' => 'Complete'])->save();

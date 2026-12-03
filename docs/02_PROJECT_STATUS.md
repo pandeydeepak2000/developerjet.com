@@ -1,10 +1,10 @@
 # Project status - DeveloperJet
 
-Last updated: 2026-11-30. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
+Last updated: 2026-12-03. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
 
 ## Current verified baseline
 
-- Full suite (2026-11-30, after the Google tag and sitemap): 522 passed (4950 assertions).
+- Full suite (2026-12-03, after the agent price change): 523 passed (5001 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -16,7 +16,7 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 |---|---|---|
 | Customer auth, email OTP, phone | Built | Real SMTP depends on production `.env`. No customer 2FA |
 | Website, product pages, carousel, Node.js page | Built | Prices only from DB |
-| Catalogue | Built | Owner-approved monthly prices for Hermes CLI, Hermes Workspace, n8n, OpenClaw, Bundle (Prime ₹4,149 / Power ₹5,249 / Ultra ₹7,099), Docker VPS, Node.js, AI All-Access. Yearly = 12 × monthly. Claude Code, quarterly and half-yearly prices pending |
+| Catalogue | Built | Owner-approved monthly prices for Hermes CLI, Hermes Workspace, n8n, OpenClaw, Bundle (Prime ₹4,599 / Power ₹5,799 / Ultra ₹7,849; agent prices about 10% above AmbitionHost since 2026-12-03), Docker VPS, Node.js, AI All-Access. Yearly = 12 × monthly. Claude Code, quarterly and half-yearly prices pending |
 | Cart, checkout, GST by payment route, billing details | Built | Razorpay orders +GST (default 18%), full-wallet orders GST-free |
 | Razorpay | Built | Signature + webhook + reconciliation tested with fakes; no real-money end-to-end test recorded. Refunds recorded manually. PTSure removed |
 | Dodo Payments | Built, off by default | Hosted checkout + API re-check + signed webhooks, tested with fakes only; not verified with a real Dodo account. Amount/currency differences are held for review |
@@ -111,3 +111,8 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - Google Search Console ownership verified by the owner with `public/googleaaca6daebf30f394.html` (keep the file).
   - Google tag `GTM-WDGFNR66` in the `<head>` of public pages and the customer dashboard, live site only (APP_ENV=production), never on admin/staff pages. Admin → Settings → Business & invoices → Google Analytics & Search Console (on/off and ID).
   - `/sitemap.xml` (public pages, products, comparisons, service pages, published help articles; hidden products left out), linked from `robots.txt`. Submit it in Search Console → Sitemaps.
+
+- 2026-12-03 agent prices above AmbitionHost (owner request, "about 10%"):
+  - The AmbitionHost AI Agent VPS page now links each plan to DeveloperJet ("Setup n8n / Hermes / OpenClaw / AI Bundle" opens the same size, e.g. `/n8n#plan-n8n-maple`, with `utm_source=ambitionhost`). That page lives on the AmbitionHost site, not in this repository.
+  - Hermes CLI, Hermes Workspace, n8n, OpenClaw, AI Complete Bundle and Node.js Hosting monthly prices are now about 10% above the AmbitionHost price for the same size: Maple ₹799, Aurora ₹1,299, Edge ₹1,549, Rise ₹2,549, Boost ₹3,449, Prime ₹4,599, Power ₹5,799, Ultra ₹7,849 (Titan ₹10,999 and Infinity ₹16,549 are kept in the seeder for later). Yearly = 12 × monthly. Docker VPS is unchanged.
+  - `AgentHostingCatalogSeeder` moves a plan to the new price only while it still has the old seeded price, so prices edited in admin stay. Existing subscriptions keep their agreed price. Production needs `php artisan db:seed --class=AgentHostingCatalogSeeder --force` after the merge.

@@ -12,8 +12,9 @@ use Illuminate\Database\Seeder;
  * Owner-provided catalogue (2026-11-24).
  *
  *  - AI agent families (Hermes CLI, Hermes Workspace, n8n, OpenClaw) use the 10 "AI Agent VPS" tiers
- *    published on ambitionhost.in/agent-hosting (names, resources and monthly INR prices exactly as shown
- *    there), so the "Setup n8n / Hermes / OpenClaw" links on AmbitionHost land on the same plan here.
+ *    published on ambitionhost.in/agent-hosting (same names and resources), so the "Setup n8n / Hermes / OpenClaw"
+ *    buttons on AmbitionHost land on the same plan here. Since 2026-12-03 DeveloperJet prices are about 10% above
+ *    the AmbitionHost page (owner decision; see AGENT_TIERS and AMBITIONHOST_MONTHLY).
  *  - Docker VPS uses a selection of the owner's ambitionhost.in/vps-hosting prices with DeveloperJet names.
  *
  * The owner supplied these prices, so they are stored as approved. Yearly = 12 × monthly (no discount, owner
@@ -25,18 +26,31 @@ use Illuminate\Database\Seeder;
  */
 class AgentHostingCatalogSeeder extends Seeder
 {
-    /** slug => [name, tagline, vCPU, RAM GB, disk GB, disk type, monthly INR] */
+    /**
+     * slug => [name, tagline, vCPU, RAM GB, disk GB, disk type, monthly INR]
+     * DeveloperJet prices (owner decision 2026-12-03): about 10% above the AmbitionHost page, ending in 49/99.
+     */
     public const AGENT_TIERS = [
-        'maple' => ['Maple', 'A compact starting point', 2, 4, 40, 'SSD', 699],
-        'aurora' => ['Aurora', 'More room to explore', 4, 6, 80, 'SSD', 1149],
-        'edge' => ['Edge', 'An 8 GB foundation', 4, 8, 100, 'NVMe', 1399],
-        'rise' => ['Rise', 'Space for your next workflow', 6, 12, 200, 'NVMe', 2299],
-        'boost' => ['Boost', 'A step up in resources', 8, 16, 250, 'NVMe', 3099],
-        'prime' => ['Prime', 'Room for a growing stack', 10, 24, 300, 'NVMe', 4149],
-        'power' => ['Power', 'More memory for your tools', 12, 32, 400, 'NVMe', 5249],
-        'ultra' => ['Ultra', 'Expand your possibilities', 16, 48, 500, 'NVMe', 7099],
-        'titan' => ['Titan', 'The largest storage option', 20, 64, 1000, 'NVMe', 9999],
-        'infinity' => ['Infinity', 'The highest memory option', 18, 96, 900, 'NVMe', 15000],
+        'maple' => ['Maple', 'A compact starting point', 2, 4, 40, 'SSD', 799],
+        'aurora' => ['Aurora', 'More room to explore', 4, 6, 80, 'SSD', 1299],
+        'edge' => ['Edge', 'An 8 GB foundation', 4, 8, 100, 'NVMe', 1549],
+        'rise' => ['Rise', 'Space for your next workflow', 6, 12, 200, 'NVMe', 2549],
+        'boost' => ['Boost', 'A step up in resources', 8, 16, 250, 'NVMe', 3449],
+        'prime' => ['Prime', 'Room for a growing stack', 10, 24, 300, 'NVMe', 4599],
+        'power' => ['Power', 'More memory for your tools', 12, 32, 400, 'NVMe', 5799],
+        'ultra' => ['Ultra', 'Expand your possibilities', 16, 48, 500, 'NVMe', 7849],
+        'titan' => ['Titan', 'The largest storage option', 20, 64, 1000, 'NVMe', 10999],
+        'infinity' => ['Infinity', 'The highest memory option', 18, 96, 900, 'NVMe', 16549],
+    ];
+
+    /**
+     * The same tiers' monthly INR prices on the AmbitionHost AI Agent VPS page, which DeveloperJet used until
+     * 2026-12-03. A plan still at exactly this price (monthly, and yearly = 12 × it or blank) was never repriced by an
+     * admin, so re-running the seeder moves it to the AGENT_TIERS price. Any other price is left alone.
+     */
+    public const AMBITIONHOST_MONTHLY = [
+        'maple' => 699, 'aurora' => 1149, 'edge' => 1399, 'rise' => 2299, 'boost' => 3099,
+        'prime' => 4149, 'power' => 5249, 'ultra' => 7099, 'titan' => 9999, 'infinity' => 15000,
     ];
 
     /** category slug => [category name, description, sort order] */
@@ -140,6 +154,7 @@ class AgentHostingCatalogSeeder extends Seeder
                     'sort_order' => 10 + (++$i),
                     'kind' => 'hosting', 'fulfilment' => 'provisioned', 'access_model' => 'unmanaged',
                 ], $monthly, $tierName);
+                $this->repriceFromAmbitionHost($slug, $tier);
             }
         }
 
@@ -199,13 +214,14 @@ class AgentHostingCatalogSeeder extends Seeder
                 'sort_order' => 10 + (++$i),
                 'kind' => 'hosting', 'fulfilment' => 'provisioned', 'access_model' => 'unmanaged',
             ], $monthly);
+            $this->repriceFromAmbitionHost("nodejs-hosting-{$tier}", $tier);
         }
     }
 
     /**
      * AI Complete Bundle: Hermes CLI + Hermes Workspace + n8n on one server, in three sizes (owner request 2026-11-30:
-     * the Prime, Power and Ultra AI Agent VPS tiers with their names, taglines, resources and prices exactly as
-     * published on AmbitionHost). Yearly = 12 × monthly.
+     * the Prime, Power and Ultra AI Agent VPS tiers with their names, taglines and resources as published on
+     * AmbitionHost, at the DeveloperJet tier prices since 2026-12-03). Yearly = 12 × monthly.
      *
      * The Power plan keeps the old slug `ai-complete-bundle` so existing links, carts and orders still point at it.
      * Earlier this seeder sold that slug as one "Complete" plan at ₹5,999 on the same Power size; that plan is renamed
@@ -250,6 +266,7 @@ class AgentHostingCatalogSeeder extends Seeder
             }
 
             $this->plan($category, $slug, $name, $attributes, $monthly);
+            $this->repriceFromAmbitionHost($slug, $tier);
         }
     }
 
@@ -266,6 +283,25 @@ class AgentHostingCatalogSeeder extends Seeder
         $plan->forceFill(['name' => $name, 'tagline' => $tagline, 'sort_order' => 2])->save();
         $plan->prices()->where('billing_interval', 'monthly')->update(['amount_minor' => $monthly * 100]);
         $plan->prices()->where('billing_interval', 'yearly')->update(['amount_minor' => $monthly * 12 * 100]);
+    }
+
+    /**
+     * Move a plan from the old AmbitionHost tier price to the DeveloperJet price (2026-12-03), only while its monthly
+     * price is still exactly the AmbitionHost one and its yearly price is blank or 12 × that. Other billing periods
+     * and admin-set prices are not touched. Existing subscriptions keep their agreed price snapshot.
+     */
+    private function repriceFromAmbitionHost(string $slug, string $tier): void
+    {
+        $old = self::AMBITIONHOST_MONTHLY[$tier] ?? null;
+        $new = self::AGENT_TIERS[$tier][6] ?? null;
+        $plan = Plan::with('prices')->where('slug', $slug)->first();
+        if (! $plan || $old === null || $new === null || $old === $new || $plan->priceFor('monthly') !== $old * 100
+            || ! in_array($plan->priceFor('yearly'), [null, $old * 12 * 100], true)) {
+            return;
+        }
+
+        $plan->prices()->where('billing_interval', 'monthly')->update(['amount_minor' => $new * 100]);
+        $plan->prices()->where('billing_interval', 'yearly')->update(['amount_minor' => $new * 12 * 100]);
     }
 
     /** Hide a plan nobody has ordered; plans with orders or services are left alone. */
