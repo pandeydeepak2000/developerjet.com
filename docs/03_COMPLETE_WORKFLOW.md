@@ -14,11 +14,11 @@ DeveloperJet (AmbitionHost Pvt. Ltd.) sells self-hosted AI and developer hosting
 
 | Product | Plans | Delivery |
 |---|---|---|
-| Hermes CLI | Spark, Pulse, Drive, Surge, Turbo (approved prices) | Live install over SSH |
-| Hermes Workspace | Desk … Enterprise (approved prices) | Install step not approved yet: staff install it and press "mark delivered" |
-| n8n Hosting | Trigger … Nexus (approved prices) | Live install (Docker + n8n + Caddy HTTPS on the app address) |
-| OpenClaw Hosting | Scout … Commander (approved prices) | Install step not approved yet (manual hand-over) |
-| AI Complete Bundle | Complete, ₹5,999/month (owner-approved) | Not approved yet (manual hand-over) |
+| Hermes CLI | Maple, Aurora, Edge, Rise, Boost (approved prices) | Live install over SSH |
+| Hermes Workspace | Aurora … Power (approved prices) | Install step not approved yet: staff install it and press "mark delivered" |
+| n8n Hosting | Maple … Power (approved prices) | Live install (Docker + n8n + Caddy HTTPS on the app address) |
+| OpenClaw Hosting | Maple … Prime (approved prices) | Install step not approved yet (manual hand-over) |
+| AI Complete Bundle | Prime, Power, Ultra (approved prices) | Not approved yet (manual hand-over) |
 | Docker VPS Hosting | Nano … Mega (owner prices from ambitionhost.in) | Live install (Docker Engine + Compose) |
 | Node.js Hosting | Node Starter, Node Pro, Node Business | Live install (Node.js 22, PM2, Git, Caddy). Installer verified in a clean container, not yet through a full Deploy |
 | Claude Code Hosting | Draft slots, price pending | Installer approved; plans cannot be bought until priced |

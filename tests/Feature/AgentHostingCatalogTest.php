@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Plan;
 use App\Models\ProductCategory;
+use App\Services\OrderService;
 use Database\Seeders\AgentHostingCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsFixtures;
@@ -23,23 +24,22 @@ class AgentHostingCatalogTest extends TestCase
     {
         $this->seed(AgentHostingCatalogSeeder::class);
 
+        // Same names as the AmbitionHost AI Agent VPS page (owner decision 2026-12-03).
         $expected = [
-            'hermes-cli' => ['Spark', 'Pulse', 'Drive', 'Surge', 'Turbo'],
-            'hermes-workspace' => ['Desk', 'Studio', 'Team', 'Agency', 'Office', 'Enterprise'],
-            'n8n' => ['Trigger', 'Node', 'Flow', 'Pipeline', 'Engine', 'Orchestra', 'Nexus'],
-            'openclaw' => ['Scout', 'Ranger', 'Hunter', 'Guardian', 'Sentinel', 'Commander'],
+            'hermes-cli' => ['Maple', 'Aurora', 'Edge', 'Rise', 'Boost'],
+            'hermes-workspace' => ['Aurora', 'Edge', 'Rise', 'Boost', 'Prime', 'Power'],
+            'n8n' => ['Maple', 'Aurora', 'Edge', 'Rise', 'Boost', 'Prime', 'Power'],
+            'openclaw' => ['Maple', 'Aurora', 'Edge', 'Rise', 'Boost', 'Prime'],
         ];
-        $all = [];
         foreach ($expected as $family => $names) {
             $plans = Plan::active()->whereHas('category', fn ($q) => $q->where('slug', $family))->orderBy('sort_order')->get();
             $this->assertSame($names, $plans->pluck('name')->all(), $family);
-            $all = array_merge($all, $names);
+            $this->assertSame(array_map(fn ($n) => $family.'-'.strtolower($n), $names), $plans->pluck('slug')->all(), $family);
         }
-        $this->assertSame(count($all), count(array_unique($all)), 'Every product uses its own plan names.');
 
-        // Same VPS tier underneath: n8n "Flow" is the 4 vCPU / 8 GB "Edge" size at the owner's price.
+        // n8n "Edge" is the 4 vCPU / 8 GB Edge size at the owner's price.
         $flow = Plan::where('slug', 'n8n-edge')->with('resourceProfile')->firstOrFail();
-        $this->assertSame('Flow', $flow->name);
+        $this->assertSame('Edge', $flow->name);
         $this->assertSame(154900, $flow->priceFor('monthly'));
         $this->assertSame(154900 * 12, $flow->priceFor('yearly'));
         $this->assertSame([4, 8, 100, 'NVMe'], [$flow->resourceProfile->vcpu, $flow->resourceProfile->ram_gb, $flow->resourceProfile->disk_gb, $flow->resourceProfile->disk_type]);
@@ -128,18 +128,61 @@ class AgentHostingCatalogTest extends TestCase
         $this->get('/docker-vps')->assertOk()->assertSee('data-plan-carousel', false)->assertSee('7 plans');
     }
 
-    public function test_plans_from_an_earlier_run_get_product_names_and_unused_sizes_are_hidden(): void
+    public function test_product_specific_names_from_before_2026_12_03_become_tier_names_and_unused_sizes_are_hidden(): void
     {
-        // Simulate the first version of this seeder: generic tier names on every family and size.
-        $category = ProductCategory::where('slug', 'n8n')->firstOrFail();
-        foreach (['maple' => 'Maple', 'ultra' => 'Ultra'] as $tier => $name) {
-            Plan::create(['slug' => "n8n-{$tier}", 'name' => $name, 'product_category_id' => $category->id, 'is_active' => true, 'is_purchasable' => true, 'price_status' => 'approved']);
+        // A live database still has the 2026-11-24 names (Trigger, Spark, Scout…), plus a size n8n no longer sells.
+        $this->seed(AgentHostingCatalogSeeder::class);
+        foreach (['n8n-maple' => 'Trigger', 'n8n-aurora' => 'Node', 'hermes-cli-edge' => 'Drive', 'openclaw-prime' => 'Commander', 'hermes-workspace-power' => 'Enterprise'] as $slug => $old) {
+            Plan::where('slug', $slug)->update(['name' => $old]);
         }
+        Plan::where('slug', 'openclaw-rise')->update(['name' => 'OpenClaw Team']); // an admin's own name
+        $category = ProductCategory::where('slug', 'n8n')->firstOrFail();
+        Plan::create(['slug' => 'n8n-ultra', 'name' => 'Ultra', 'product_category_id' => $category->id, 'is_active' => true, 'is_purchasable' => true, 'price_status' => 'approved']);
 
         $this->seed(AgentHostingCatalogSeeder::class);
 
-        $this->assertSame('Trigger', Plan::where('slug', 'n8n-maple')->value('name'));
+        $name = fn (string $slug) => Plan::where('slug', $slug)->value('name');
+        $this->assertSame(['Maple', 'Aurora', 'Edge', 'Prime', 'Power'], array_map($name, ['n8n-maple', 'n8n-aurora', 'hermes-cli-edge', 'openclaw-prime', 'hermes-workspace-power']));
+        $this->assertSame('OpenClaw Team', $name('openclaw-rise'), 'An admin-chosen name is kept.');
         $this->assertFalse((bool) Plan::where('slug', 'n8n-ultra')->value('is_active'));
+
+        $this->get('/n8n')->assertOk()->assertSee('Aurora')->assertDontSee('Trigger');
+    }
+
+    public function test_visitors_from_an_ambitionhost_plan_card_see_that_plan_named_and_highlighted(): void
+    {
+        $this->seed(AgentHostingCatalogSeeder::class);
+
+        $html = $this->get('/n8n?utm_source=ambitionhost&utm_medium=referral&utm_campaign=agent_vps&plan=n8n-aurora')->assertOk()
+            ->assertSee('You chose <strong>Aurora</strong> on AmbitionHost', false)
+            ->assertSee('4 vCPU · 6 GB RAM · 80 GB SSD')
+            ->assertSee('at ₹1,299 / month', false)
+            ->assertSee('href="#plan-n8n-aurora"', false)
+            ->assertSee('Your AmbitionHost choice')
+            ->getContent();
+        $this->assertSame(1, substr_count($html, 'dj-plan--selected'));
+        $this->assertMatchesRegularExpression('/dj-plan--selected"[^>]*>\s*<header[^>]*>\s*<p class="dj-plan__chosen">Your AmbitionHost choice<\/p>\s*<h3[^>]*id="plan-n8n-aurora"/', $html);
+
+        $this->get('/openclaw?utm_source=ambitionhost&plan=openclaw-prime')->assertOk()->assertSee('You chose <strong>Prime</strong> on AmbitionHost', false)->assertSee('₹4,599');
+        $this->get('/ai-complete-bundle?utm_source=ambitionhost&plan=ai-complete-bundle')->assertOk()->assertSee('You chose <strong>Power</strong> on AmbitionHost', false);
+
+        // No note without the AmbitionHost source, for another product's plan, or for an unknown plan.
+        foreach (['/n8n', '/n8n?plan=n8n-aurora', '/n8n?utm_source=ambitionhost&plan=openclaw-prime', '/n8n?utm_source=ambitionhost&plan=<script>'] as $url) {
+            $this->get($url)->assertOk()->assertDontSee('on AmbitionHost', false)->assertDontSee('dj-plan--selected', false);
+        }
+    }
+
+    public function test_order_lines_name_the_product_because_plan_names_are_shared(): void
+    {
+        $this->seed(AgentHostingCatalogSeeder::class);
+        $plan = Plan::with('prices', 'category')->where('slug', 'openclaw-aurora')->firstOrFail();
+
+        $lines = app(OrderService::class)->computeLines(['lines' => [[
+            'plan' => $plan, 'price_minor' => $plan->priceFor('monthly'), 'interval' => 'monthly', 'addons' => [],
+        ]]]);
+
+        $this->assertSame('OpenClaw Hosting — Aurora', $lines['lines'][0]['name']);
+        $this->assertSame('OpenClaw Hosting — Aurora', $lines['lines'][0]['item']['name']);
     }
 
     public function test_ai_complete_bundle_has_prime_power_and_ultra_plans_at_the_owner_prices(): void

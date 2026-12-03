@@ -62,15 +62,18 @@ class AgentHostingCatalogSeeder extends Seeder
     ];
 
     /**
-     * Which VPS tiers each product is sold on, with its own plan names (2026-11-24 owner request: different
-     * names per product, sizes chosen per workload). Slugs stay "{family}-{tier}" so AmbitionHost deep links
-     * keep working. Sizing rationale:
+     * Which VPS tiers each product is sold on. Since 2026-12-03 (owner decision) every plan is named after its tier
+     * (Maple, Aurora, Edge…), exactly as on the AmbitionHost AI Agent VPS page, so a customer who clicks
+     * "Setup n8n" on the Aurora card lands on n8n "Aurora" at the same price. From 2026-11-24 to 2026-12-03 each
+     * product had its own names (Spark, Trigger, Scout…); they are kept below so re-running the seeder renames a plan
+     * that still has its old name. A name an admin changed is left alone. Slugs stay "{family}-{tier}" so AmbitionHost
+     * deep links keep working. Sizing rationale:
      *  - Hermes CLI is a terminal agent that calls an AI API: light, 4–16 GB is plenty.
      *  - Hermes Workspace runs Docker + a web UI + database: starts at 6 GB.
      *  - n8n: 4 GB is a comfortable single-instance minimum; bigger tiers for many/heavy workflows.
      *  - OpenClaw drives a headless browser for its tools: starts at 4 GB, grows with concurrent tasks.
      *
-     * family => [tier slug => [plan name, tagline]]
+     * family => [tier slug => [previous product-specific name, tagline]]
      */
     public const FAMILY_PLANS = [
         'hermes-cli' => [
@@ -143,9 +146,9 @@ class AgentHostingCatalogSeeder extends Seeder
 
                     continue;
                 }
-                [$name, $tagline] = $offered[$tier];
+                [$previousName, $tagline] = $offered[$tier];
                 $profile = $this->profile("agent-{$tier}", $tierName, $vcpu, $ram, $disk, $diskType, null);
-                $this->plan($category, $slug, $name, [
+                $this->plan($category, $slug, $tierName, [
                     'tagline' => $tagline,
                     'highlight' => $profile->summary(),
                     'features' => [],
@@ -153,7 +156,7 @@ class AgentHostingCatalogSeeder extends Seeder
                     'is_featured' => $tier === 'edge',
                     'sort_order' => 10 + (++$i),
                     'kind' => 'hosting', 'fulfilment' => 'provisioned', 'access_model' => 'unmanaged',
-                ], $monthly, $tierName);
+                ], $monthly, $previousName);
                 $this->repriceFromAmbitionHost($slug, $tier);
             }
         }

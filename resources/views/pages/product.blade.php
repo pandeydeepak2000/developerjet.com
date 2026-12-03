@@ -90,9 +90,33 @@
                 </span></p>
             @endif
 
+            {{-- Visitors from a plan card on the AmbitionHost AI Agent VPS page (?utm_source=ambitionhost&plan=n8n-aurora):
+                 the same plan name, size and price are shown here, and that card is highlighted. --}}
+            @php
+                $fromAmbitionHost = request()->query('utm_source') === 'ambitionhost'
+                    ? $plans->firstWhere('slug', (string) request()->query('plan'))
+                    : null;
+            @endphp
+            @if ($fromAmbitionHost)
+                @php
+                    $chosenProfile = $fromAmbitionHost->resourceProfile;
+                    $chosenMonthly = $fromAmbitionHost->priceFor('monthly');
+                @endphp
+                <div class="dj-partner-note" role="status">
+                    <x-icon name="info" :size="20" />
+                    <p>
+                        You chose <strong>{{ $fromAmbitionHost->name }}</strong> on AmbitionHost. It is the same plan here:
+                        <strong>{{ $productName }} {{ $fromAmbitionHost->name }}</strong>@if ($chosenProfile?->vcpu) ({{ $chosenProfile->vcpu }} vCPU · {{ $chosenProfile->ram_gb }} GB RAM · {{ trim($chosenProfile->disk_gb.' GB '.$chosenProfile->disk_type) }})@endif
+                        {{ $chosenMonthly ? 'at '.\App\Support\Money::inr($chosenMonthly).' / month' : '' }}.
+                        Our team installs it for you; setup and checkout happen here on DeveloperJet.
+                    </p>
+                    <a class="dj-partner-note__link" href="#plan-{{ $fromAmbitionHost->slug }}">View plan</a>
+                </div>
+            @endif
+
             <x-plan-grid :count="$plans->count()" :label="$productName.' plans'">
                 @forelse ($plans as $plan)
-                    <x-plan-card :plan="$plan" :product="$productName" :extras="$page['plan_extras'] ?? []" :setup="$page['setup'] ?? null" :support="$page['support_scope'] ?? null" />
+                    <x-plan-card :plan="$plan" :product="$productName" :extras="$page['plan_extras'] ?? []" :setup="$page['setup'] ?? null" :support="$page['support_scope'] ?? null" :selected="$fromAmbitionHost?->is($plan) ?? false" />
                 @empty
                     <p class="dj-muted">No plans are published yet. <a href="{{ route('contact') }}">Talk to our team</a>.</p>
                 @endforelse

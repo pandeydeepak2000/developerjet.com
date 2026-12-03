@@ -4,7 +4,7 @@ Last updated: 2026-12-03. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
-- Full suite (2026-12-03, after the agent price change): 523 passed (5001 assertions).
+- Full suite (2026-12-03, after matching plan names with AmbitionHost): 525 passed (5035 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -116,3 +116,8 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - The AmbitionHost AI Agent VPS page now links each plan to DeveloperJet ("Setup n8n / Hermes / OpenClaw / AI Bundle" opens the same size, e.g. `/n8n#plan-n8n-maple`, with `utm_source=ambitionhost`). That page lives on the AmbitionHost site, not in this repository.
   - Hermes CLI, Hermes Workspace, n8n, OpenClaw, AI Complete Bundle and Node.js Hosting monthly prices are now about 10% above the AmbitionHost price for the same size: Maple ₹799, Aurora ₹1,299, Edge ₹1,549, Rise ₹2,549, Boost ₹3,449, Prime ₹4,599, Power ₹5,799, Ultra ₹7,849 (Titan ₹10,999 and Infinity ₹16,549 are kept in the seeder for later). Yearly = 12 × monthly. Docker VPS is unchanged.
   - `AgentHostingCatalogSeeder` moves a plan to the new price only while it still has the old seeded price, so prices edited in admin stay. Existing subscriptions keep their agreed price. Production needs `php artisan db:seed --class=AgentHostingCatalogSeeder --force` after the merge.
+- 2026-12-03 same plan names and prices as AmbitionHost (owner decision, like SiteCountry → Nitroways):
+  - Hermes CLI, Hermes Workspace, n8n and OpenClaw plans are named after their VPS tier (Maple, Aurora, Edge, Rise, Boost, Prime, Power), the same names as the AmbitionHost AI Agent VPS page, which now also shows the DeveloperJet prices (Maple ₹799 … Ultra ₹7,849). The 2026-11-24 product names (Spark, Trigger, Scout…) are renamed by the seeder only where an admin has not changed the name. Node.js Hosting keeps Node Starter/Pro/Business (not linked from AmbitionHost).
+  - Each AmbitionHost Setup button links to `/{product}?utm_source=ambitionhost&plan={plan-slug}#plan-{plan-slug}`. The product page then says "You chose Aurora on AmbitionHost. It is the same plan here…" (size and price) and highlights that card as "Your AmbitionHost choice". Unknown plans, other products' plans and visits without `utm_source=ambitionhost` show nothing.
+  - Because several products now share plan names, new order lines and invoices name the product too, e.g. "OpenClaw Hosting — Aurora". Existing orders keep their stored line names.
+  - The AmbitionHost page's plan enquiry dialog can also email the enquiry to support@developerjet.com from the AmbitionHost server (PHP `mail()`, Reply-To = customer). That page is not in this repository.

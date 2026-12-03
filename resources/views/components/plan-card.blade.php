@@ -7,6 +7,7 @@
     'support' => null,      // Support level (from product page config)
     'toggle' => true,       // Whether the monthly/yearly toggle drives this card
     'quoteUrl' => null,     // Optional "Request quote" destination for quote-based plans (e.g. Business Automation form)
+    'selected' => false,    // Highlight: the plan the visitor picked on the AmbitionHost page
 ])
 
 {{--
@@ -66,10 +67,11 @@
     $requestUrl = $comingSoon && config('service_forms.'.$plan->kind) ? route('services.request.create', $plan) : null;
 @endphp
 
-<article class="dj-plan" aria-labelledby="plan-{{ $plan->slug }}"
+<article class="dj-plan{{ $selected ? ' dj-plan--selected' : '' }}" aria-labelledby="plan-{{ $plan->slug }}"
     @if ($priced && $toggle && $hasYearly) data-plan-card data-annual-total="₹{{ number_format($annualTotal) }}" @endif>
 
     <header class="dj-plan__head">
+        @if ($selected)<p class="dj-plan__chosen">Your AmbitionHost choice</p>@endif
         <h3 class="dj-plan__name" id="plan-{{ $plan->slug }}">{{ $plan->name }}</h3>
         @if ($plan->tagline)<p class="dj-plan__desc">{{ $plan->tagline }}</p>@endif
     </header>

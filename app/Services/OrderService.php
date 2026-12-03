@@ -77,11 +77,14 @@ class OrderService
                 $total += $addon->price_minor + $addonTax;
             }
 
+            // Several products share plan names (n8n "Aurora", OpenClaw "Aurora"…), so order lines and invoices carry
+            // the product too: "n8n Hosting — Aurora".
+            $lineName = $plan->category ? $plan->category->name.' — '.$plan->name : $plan->name;
             $lines[] = [
-                'name' => $plan->name,
+                'name' => $lineName,
                 'interval' => $line['interval'],
                 'item' => [
-                    'plan_id' => $plan->id, 'name' => $plan->name, 'billing_interval' => $line['interval'],
+                    'plan_id' => $plan->id, 'name' => $lineName, 'billing_interval' => $line['interval'],
                     'unit_minor' => $unit, 'setup_minor' => $setup, 'discount_minor' => $discount,
                     'tax_minor' => $lineTax, 'total_minor' => $net + $lineTax,
                 ],
