@@ -25,17 +25,23 @@ Developers shipping Next.js, Express, NestJS, Nuxt or any other Node.js app or A
 Connect over SSH with the login from **Login & SSH** (see [Service access](/docs/service-access)), then:
 
 ```bash
-cd /var/www/app && git clone https://github.com/you/your-app.git .
-npm ci && npm run build --if-present
-pm2 delete app; PORT=3000 pm2 start npm --name app -- start && pm2 save
+pm2 delete app; rm -rf /var/www/app && git clone https://github.com/you/your-app.git /var/www/app
+cd /var/www/app && npm ci && npm run build --if-present
+PORT=3000 pm2 start npm --name app -- start && pm2 save
 ```
 
-The service Overview shows the same commands with **Copy** buttons. If the folder is not empty, remove the starter files first (`rm -rf /var/www/app/*`).
+The first line replaces the starter app with your repository (for a private repository use a GitHub deploy key or access token). Your app must listen on the port in `process.env.PORT` (3000). The service Overview shows the same steps with **Copy** buttons under **Deploy your Node.js app**.
+
+To update after you push new code:
+
+```bash
+cd /var/www/app && git pull && npm ci && npm run build --if-present && pm2 restart app
+```
 
 ## Connect your domain with HTTPS
 
 1. At your DNS provider, point an `A` record for your domain (for example `app.example.com`) to your server's IP.
-2. On the server, edit `/etc/caddy/Caddyfile` so it contains:
+2. On the server, replace `/etc/caddy/Caddyfile` with the following (use your domain), or run the one-line command from the service Overview:
 
 ```
 app.example.com {

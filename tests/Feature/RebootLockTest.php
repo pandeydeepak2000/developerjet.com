@@ -8,6 +8,7 @@ use App\Models\Service;
 use App\Services\Provisioning\RecipeRegistry;
 use App\Services\Provisioning\RemoteTransport;
 use App\Services\WalletService;
+use Database\Seeders\AgentHostingCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\Concerns\BuildsFixtures;
@@ -192,6 +193,21 @@ class RebootLockTest extends TestCase
         $this->t->fingerprint = 'SHA256:reinstalled-host-key';
         $this->post(route('admin.services.setup', $new), $data + ['deploy_now' => 1])->assertRedirectContains('/deployments/');
         $this->assertSame($server->id, $new->fresh()->server_id);
+    }
+
+    public function test_node_js_customers_get_a_deploy_guide_not_an_ai_key_box(): void
+    {
+        $this->seed(AgentHostingCatalogSeeder::class); // Node.js plans live in the owner catalogue seeder
+        $service = $this->paid('nodejs-hosting-maple');
+        $this->actingAs($this->staff('admin'))->post(route('admin.services.setup', $service), $this->setupData('unused.developerjet.com'))->assertSessionHas('success');
+        $this->post(route('admin.services.delivered', $service))->assertSessionHas('success');
+        $service = $service->fresh();
+
+        $this->actingAs($service->user, 'web')->get(route('dashboard.services.show', $service))->assertOk()
+            ->assertSee('Deploy your Node.js app')->assertSee('Put your app on the server')->assertSee('Open it on your domain with HTTPS')
+            ->assertSee('git clone https://github.com/you/your-app.git /var/www/app')   // into the folder, not "." (it is not empty)
+            ->assertSee('reverse_proxy 127.0.0.1:3000')->assertSee('DNS A record to '.$service->server->ip_address)
+            ->assertDontSee('Add your AI API key')->assertDontSee('your-key-here');
     }
 
     public function test_save_and_deploy_keeps_the_save_and_explains_when_the_installer_is_not_approved(): void

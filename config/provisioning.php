@@ -32,10 +32,6 @@ return [
             'intro' => 'Connect over SSH, then save your OpenRouter key (or run "hermes model" to pick another provider):',
             'commands' => ['hermes config set OPENROUTER_API_KEY your-key-here', 'hermes model', 'hermes'],
         ],
-        'hermes_workspace' => [
-            'intro' => 'Connect over SSH, save your key for the Hermes agent, then restart it:',
-            'commands' => ['hermes config set OPENROUTER_API_KEY your-key-here', 'hermes model', 'hermes gateway restart'],
-        ],
         // OpenClaw runs as the "openclaw" user (docs.openclaw.ai/cli/models: paste-api-key reads the key from the prompt).
         'openclaw' => [
             'intro' => 'Connect over SSH as root, switch to the OpenClaw user, paste your OpenRouter key when asked, then go back to root and restart OpenClaw:',
@@ -49,9 +45,27 @@ return [
             'intro' => 'Connect over SSH, then sign in with your Claude account or use your Anthropic API key:',
             'commands' => ['claude auth login', 'export ANTHROPIC_API_KEY=your-key-here', 'claude'],
         ],
+        // Node.js has no AI key: the box is a deploy guide. "sections" render as numbered steps; {ip} = server IP.
         'nodejs' => [
-            'intro' => 'Connect over SSH, put your app in /var/www/app and let PM2 keep it running. A starter app is already running on port 3000:',
-            'commands' => ['cd /var/www/app && git clone https://github.com/you/your-app.git .', 'npm ci && npm run build --if-present', 'pm2 delete app; PORT=3000 pm2 start npm --name app -- start && pm2 save'],
+            'title' => 'Deploy your Node.js app',
+            'intro' => 'Node.js 22, npm, PM2 and Caddy (automatic HTTPS) are installed. Your app lives in /var/www/app and PM2 keeps it running as "app" on port 3000 — only reachable inside the server; Caddy publishes it on your domain. A small starter app is running there now. Connect over SSH as root (Login & SSH tab), then:',
+            'sections' => [
+                ['title' => 'Put your app on the server', 'text' => 'This replaces the starter app in /var/www/app. For a private repository use a GitHub deploy key or access token.', 'commands' => [
+                    'pm2 delete app; rm -rf /var/www/app && git clone https://github.com/you/your-app.git /var/www/app',
+                    'cd /var/www/app && npm ci && npm run build --if-present',
+                    'PORT=3000 pm2 start npm --name app -- start && pm2 save',
+                ]],
+                ['title' => 'Open it on your domain with HTTPS', 'text' => 'Point your domain\'s DNS A record to {ip}, then run this with your domain in place of app.example.com. Caddy gets a free HTTPS certificate by itself.', 'commands' => [
+                    "printf 'app.example.com {\n\treverse_proxy 127.0.0.1:3000\n}\n' > /etc/caddy/Caddyfile && systemctl reload caddy",
+                ]],
+                ['title' => 'Everyday commands', 'text' => 'Logs, restart, and update after you push new code:', 'commands' => [
+                    'pm2 logs app',
+                    'pm2 restart app',
+                    'cd /var/www/app && git pull && npm ci && npm run build --if-present && pm2 restart app',
+                ]],
+            ],
+            'note' => 'Your app must listen on the port in process.env.PORT (3000). "Restart" in the Manage tab restarts your PM2 apps too.',
+            'commands' => [],
         ],
         'n8n' => [
             'intro' => 'Open your n8n address, create the owner account, then add AI keys under Credentials (for example "OpenAI" or "OpenRouter").',

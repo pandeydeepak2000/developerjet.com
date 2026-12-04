@@ -1381,3 +1381,6 @@ html:not(.js) .svc-tabs{display:none}
   .dj-body .svc-row__actions .dash-chip-link{flex:1;justify-content:center}
   .dj-body .svc-search{max-width:none}
 }
+.deploy-guide{margin:12px 0 0;padding-left:22px;display:grid;gap:14px}
+.deploy-guide h3{margin:0 0 2px;font-size:15.5px}
+.deploy-guide p{margin:0 0 6px}

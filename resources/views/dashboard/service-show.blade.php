@@ -191,9 +191,9 @@
                 @endif
 
                 @if ($keyHelp)
-                    <div class="panel" id="ai"><h2>{{ $service->kind === 'n8n' ? 'Getting started' : 'Add your AI API key' }}</h2>
+                    <div class="panel" id="ai"><h2>{{ $keyHelp['title'] ?? ($service->kind === 'n8n' ? 'Getting started' : 'Add your AI API key') }}</h2>
                         @if (! $active)
-                            <p class="muted">Once your server is delivered, this box shows the exact steps to add your own AI provider key (OpenRouter, OpenAI, Anthropic…).</p>
+                            <p class="muted">{{ isset($keyHelp['sections']) ? 'Once your server is delivered, this box shows exactly how to put your app online.' : 'Once your server is delivered, this box shows the exact steps to add your own AI provider key (OpenRouter, OpenAI, Anthropic…).' }}</p>
                         @elseif ($service->kind === 'n8n')
                             <ol class="start-steps">
                                 <li><strong>Open n8n</strong> — @if ($service->url)<a href="{{ $service->url }}" target="_blank" rel="noopener">{{ $service->url }}</a>@else your app address @endif</li>
@@ -202,6 +202,19 @@
                             </ol>
                             @if (isset($actions['reset_login']))<p class="small" style="margin-top:10px"><strong>Forgot your n8n password?</strong> Open the <em>Manage</em> tab and use <em>“Forgot n8n password? Reset login”</em> — you set a new owner account and keep your workflows.</p>@endif
                             <p class="muted small">Add your AI API key inside n8n — your keys stay on your server; DeveloperJet never sees them.</p>
+                        @elseif (isset($keyHelp['sections']))
+                            <p>{{ $keyHelp['intro'] }}</p>
+                            <ol class="deploy-guide">
+                                @foreach ($keyHelp['sections'] as $sec)
+                                    <li><h3>{{ $sec['title'] }}</h3>
+                                        <p class="muted small">{{ str_replace('{ip}', $srv?->ip_address ?? 'your server IP', $sec['text']) }}</p>
+                                        @foreach ($sec['commands'] as $cmd)
+                                            <pre class="cmd"><code>{{ $cmd }}</code><button type="button" class="link-btn" data-copy-text="{{ $cmd }}">Copy</button></pre>
+                                        @endforeach
+                                    </li>
+                                @endforeach
+                            </ol>
+                            <p class="muted small">{{ $keyHelp['note'] ?? '' }}</p>
                         @else
                             <p>{{ $keyHelp['intro'] }}</p>
                             @foreach ($keyHelp['commands'] as $cmd)

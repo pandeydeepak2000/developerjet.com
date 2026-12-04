@@ -37,6 +37,7 @@ class DocsSeeder extends Seeder
     public const SHIPPED_BODY_HASHES = [
         // 2026-12-04: openclaw and hermes-workspace before the automatic install (login token / Workspace password).
         '397f7ba7057e7af8338ebecd3051bc43b09cdaa3', '9f79510211bbb9b2b0cee4ad269c0b2985c70bde',
+        '3724b132d37f18c56fa5b01083b4ac33c6ed7b1c', // products/nodejs-hosting before 2026-12-04 (git clone into a non-empty folder)
         'f1e5a3dd999be7550af7a140e364431952009cf9', // payment-methods before PTSure was removed (2026-11-24)
         // Bodies before the self-hosted rewording (2026-11-24): every product is handed over with root access.
         '39c271f58f3dc9bb7db28ec3dcb15310eec1a31f', 'c67064a99b6c4cf83f844ac0b897dff3fce036a0', '00e62bafa60a1d500c9d0faaf69d07db5eb7b74b',
