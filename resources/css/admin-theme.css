@@ -238,3 +238,4 @@ body.admin-nav-collapsed .admin-sidebar nav a { justify-content: center; padding
     .admin-body .admin-sidebar { height: 100vh; box-shadow: 0 20px 60px rgba(2, 8, 23, .35); }
     .admin-body .admin-tabs { margin-top: 2px; }
 }
+.admin-body .field-error { display: block; margin-top: 4px; color: #b91c1c; font-size: 13px; font-weight: 600; }

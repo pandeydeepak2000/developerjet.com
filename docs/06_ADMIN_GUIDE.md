@@ -126,6 +126,7 @@ Ye DeveloperJet ka sabse zaroori kaam hai. Ek nazar mein:
 - Jo IP kisi doosre client ki service par laga hai, wo dobara nahi lagta.
 - IP badalne par purana "host fingerprint" hat jaata hai.
 - Pehle se inventory mein pada server bhi dropdown se chun sakte ho.
+- Save na ho to form ke upar laal box mein **"Not saved: …"** wajah dikhti hai. Agar VPS kisi doosre order par laga hai, message mein wo order number aata hai. Sirf test tha to cPanel terminal mein `php artisan orders:purge <order number>` chalao (VPS free ho jaata hai, purana host key bhi bhool jaata hai), phir dobara Save karo. Behtar ho ki test ke beech supplier panel se OS reinstall kar do, taaki purane app (n8n/Caddy) port 80/443 na pakde rahein.
 
 **Save ke baad install kaise hoga?**
 - Agar product ka installer approved hai (aur automatic install ON hai), step 1 mein **▶ Save & deploy now** button milta hai: details save hoti hain aur install turant shuru ho jaata hai — aap seedha live terminal par pahunchte ho. Install poora hone par service apne aap Active ho jaati hai aur client ko email jaata hai.

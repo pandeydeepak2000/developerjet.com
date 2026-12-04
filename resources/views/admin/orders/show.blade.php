@@ -86,6 +86,7 @@
                 @endphp
                 <form method="POST" action="{{ route('admin.services.setup', $service) }}" class="admin-form admin-setup-form dj-step-card" data-loading-form data-setup-form>@csrf
                     <h3><span class="admin-step-num">1</span> Server{{ $askAddress ? ' & app address' : '' }}</h3>
+                    @if ($errors->any())<div class="flash flash-error" role="alert" style="margin:0 0 12px"><strong>Not saved:</strong> {{ $errors->first() }}</div>@endif
                     <div class="admin-form-grid">
                         @if ($pickable->isNotEmpty())
                             <label class="span-2">Server
@@ -98,24 +99,27 @@
                                 <small class="muted">Already added this VPS under Servers? Pick it here.</small>
                             </label>
                         @endif
-                        <label data-new-vps>VPS IP address <input name="ip_address" value="{{ old('ip_address', $srv?->ip_address) }}" placeholder="203.0.113.10" inputmode="decimal"></label>
+                        <label data-new-vps>VPS IP address <input name="ip_address" value="{{ old('ip_address', $srv?->ip_address) }}" placeholder="203.0.113.10" inputmode="decimal">@error('ip_address')<small class="field-error" role="alert">{{ $message }}</small>@enderror</label>
                         <label data-new-vps>Username <input name="ssh_user" value="{{ old('ssh_user', $srv?->ssh_user ?? 'root') }}" placeholder="root"></label>
                         <label data-new-vps>Root password
                             <input type="password" name="ssh_password" autocomplete="new-password"
                                    placeholder="{{ $srv?->getRawOriginal('ssh_credential') ? '•••• saved — leave blank to keep' : 'From the VPS supplier email' }}">
                             <small class="muted">Stored encrypted, never shown again.</small>
+                            @error('ssh_password')<small class="field-error" role="alert">{{ $message }}</small>@enderror
                         </label>
                         <label data-new-vps>SSH port <input type="number" name="ssh_port" value="{{ old('ssh_port', $srv?->ssh_port ?? 22) }}" min="1" max="65535"></label>
                         @if ($askAddress)
                             <label class="span-2">{{ $second ? $second['main_label'].' (subdomain)' : 'App address (subdomain)' }}
                                 <input name="assigned_domain" value="{{ old('assigned_domain', $service->config['assigned_domain'] ?? $service->custom_domain) }}" placeholder="client1.developerjet.com" maxlength="190" required>
                                 <small class="muted">The app will open on this address. Add a DNS A record for it pointing to the VPS IP.</small>
+                                @error('assigned_domain')<small class="field-error" role="alert">{{ $message }}</small>@enderror
                             </label>
                         @endif
                         @if ($second)
                             <label class="span-2">{{ $second['label'] }} (subdomain)
                                 <input name="{{ $second['key'] }}" value="{{ old($second['key'], $service->config[$second['key']] ?? '') }}" placeholder="{{ $second['example'] ?? 'app2.developerjet.com' }}" maxlength="190" required>
                                 <small class="muted">This product serves two apps, so it needs a second address. Add a DNS A record for it pointing to the same VPS IP.</small>
+                                @error($second['key'])<small class="field-error" role="alert">{{ $message }}</small>@enderror
                             </label>
                         @endif
                         @unless ($profile)

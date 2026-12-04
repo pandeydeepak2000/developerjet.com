@@ -73,7 +73,7 @@ class PurgeOrderCommand extends Command
 
         DB::transaction(function () use ($order, $serviceIds, $subscriptions, $invoices, $servers) {
             foreach ($servers as $server) {
-                $server->forceFill(['status' => 'available', 'assigned_user_id' => null, 'assigned_order_id' => null, 'deployment_status' => 'none'])->save();
+                $server->forceFill(['status' => 'available', 'assigned_user_id' => null, 'assigned_order_id' => null, 'deployment_status' => 'none', 'ssh_host_fingerprint' => null])->save();
             }
             Deployment::whereIn('service_id', $serviceIds)->delete();          // deployment_logs cascade
             foreach ($invoices as $invoice) {

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Deployment;
+use App\Models\Server;
 use App\Models\Service;
 use App\Services\Provisioning\RecipeRegistry;
 use App\Services\Provisioning\RemoteTransport;
@@ -164,6 +165,33 @@ class RebootLockTest extends TestCase
         $deployment = Deployment::where('service_id', $service->id)->latest('id')->firstOrFail();
         $response->assertRedirect(route('admin.deployments.show', $deployment))->assertSessionHas('success', fn ($m) => str_contains($m, 'Install started'));
         $this->assertSame('live', $deployment->mode);
+    }
+
+    public function test_a_vps_used_by_another_order_says_which_one_and_purge_frees_it_for_a_new_test(): void
+    {
+        $old = $this->delivered();
+        $ip = $old->server->ip_address;
+        $old->server->forceFill(['ssh_host_fingerprint' => 'SHA256:old-host-key'])->save(); // pinned while it ran the old app
+        $number = $old->order->number;
+
+        $new = $this->paid();
+        $admin = $this->staff('admin');
+        $data = ['ip_address' => $ip, 'ssh_password' => self::PASSWORD, 'assigned_domain' => 'retry'.self::$ip.'.developerjet.com', 'vcpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40];
+        $this->actingAs($admin)->from(route('admin.orders.show', $new->order_id))->post(route('admin.services.setup', $new), $data + ['deploy_now' => 1])
+            ->assertSessionHasErrors('ip_address');
+        $this->assertStringContainsString("This VPS ({$ip}) is already in use by order {$number}", session('errors')->first('ip_address'));
+        $this->get(route('admin.orders.show', $new->order_id))->assertSee('Not saved:')->assertSee('php artisan orders:purge '.$number);
+
+        // Purge the old test order: the server record stays, is released and forgets its old host key.
+        $this->artisan('orders:purge', ['number' => $number])->expectsQuestion('Type the order number to permanently delete it', $number)->assertSuccessful();
+        $server = Server::where('ip_address', $ip)->firstOrFail();
+        $this->assertSame('available', $server->status);
+        $this->assertNull($server->ssh_host_fingerprint);
+
+        // The same VPS now saves and deploys on the new order.
+        $this->t->fingerprint = 'SHA256:reinstalled-host-key';
+        $this->post(route('admin.services.setup', $new), $data + ['deploy_now' => 1])->assertRedirectContains('/deployments/');
+        $this->assertSame($server->id, $new->fresh()->server_id);
     }
 
     public function test_save_and_deploy_keeps_the_save_and_explains_when_the_installer_is_not_approved(): void

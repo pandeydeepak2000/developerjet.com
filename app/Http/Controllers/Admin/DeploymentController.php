@@ -149,7 +149,9 @@ class DeploymentController extends Controller
                         $this->saveDomain($service, $domain);
                     }
                     if ((int) $service->server_id !== (int) $data['server_id']) {
-                        $this->deployments->assign($service->fresh(), Server::findOrFail($data['server_id']), $request->user(), $profile ? null : $size);
+                        $picked = Server::findOrFail($data['server_id']);
+                        $picked->forceFill(['ssh_host_fingerprint' => null])->save(); // new order: pin its host key afresh
+                        $this->deployments->assign($service->fresh(), $picked->fresh(), $request->user(), $profile ? null : $size);
                     }
                 });
             } catch (OrderException $e) {
@@ -162,7 +164,7 @@ class DeploymentController extends Controller
         // The same IP may already be in inventory: reuse it only if it is this service's server or free.
         $server = Server::where('ip_address', $data['ip_address'])->where('ssh_port', $port)->first();
         if ($server && $server->id !== $service->server_id && ($server->status !== 'available' || $server->assigned_order_id || $server->assigned_user_id)) {
-            return back()->withInput($request->except('ssh_password'))->withErrors(['ip_address' => 'This server ('.$server->label.') is already in use.']);
+            return back()->withInput($request->except('ssh_password'))->withErrors(['ip_address' => $this->inUseMessage($server)]);
         }
 
         try {
@@ -185,8 +187,9 @@ class DeploymentController extends Controller
                 if (! empty($data['ssh_password'])) {
                     $attrs['ssh_credential'] = $data['ssh_password'];
                 }
-                // A changed IP means a different machine: the old pinned host key no longer applies.
-                if ($server->exists && $server->ip_address !== $data['ip_address']) {
+                // A changed IP means a different machine, and a released VPS given to a new order has usually been
+                // reinstalled: in both cases the old pinned host key no longer applies (pinned again on first connect).
+                if ($server->exists && ($server->ip_address !== $data['ip_address'] || (int) $service->server_id !== (int) $server->id)) {
                     $attrs['ssh_host_fingerprint'] = null;
                 }
                 $server->forceFill($attrs)->save();
@@ -366,6 +369,20 @@ class DeploymentController extends Controller
         }
 
         return back()->with('success', 'Delivered. The customer has been emailed and can see the IP and root login in their dashboard.');
+    }
+
+    /** Which order already uses this VPS, and how to free it for a test. */
+    private function inUseMessage(Server $server): string
+    {
+        $other = Service::with('order:id,number', 'user:id,email')->where('server_id', $server->id)->latest('id')->first();
+        $where = $other
+            ? ' by '.($other->order?->number ? 'order '.$other->order->number : 'service #'.$other->id).' ('.$other->label.', '.$other->status.($other->user ? ', '.$other->user->email : '').')'
+            : '';
+        $free = $other?->order?->number
+            ? ' If that was only a test, free it on the server with: php artisan orders:purge '.$other->order->number.' — or use another VPS.'
+            : ' Free it under Servers first, or use another VPS.';
+
+        return 'This VPS ('.$server->ip_address.') is already in use'.$where.'.'.$free;
     }
 
     private function domainTaken(Service $service, string $domain): bool

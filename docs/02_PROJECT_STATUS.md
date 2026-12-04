@@ -4,7 +4,7 @@ Last updated: 2026-12-04. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
-- Full suite (2026-12-04, after the reboot lock and Save & deploy): 549 passed (5556 assertions).
+- Full suite (2026-12-04, after the reboot lock, Save & deploy and VPS reuse fixes): 550 passed (5570 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -132,4 +132,5 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - After Reboot (customer or staff) the service records `config.reboot_started_at`; every SSH action (actions, app login, root password, reinstall) is refused with a plain "server is rebooting" message, and the panel / order page show "Reboot in progress" with disabled buttons. The page polls every 10 s; the lock clears only when the server answers with an uptime shorter than the time since the reboot (or after 5 min reachable), and expires after 10 min regardless. "Could not reach SSH" errors now read as plain English with the technical reason in brackets.
   - Server activity: last actions on the service from the audit trail (what, when, who, customer or staff, result, IP) on the admin order page; the customer sees their own list ("by you" / "by DeveloperJet team") in the Manage tab. No secrets are in the audit trail.
   - Admin order page: the "Request refund" box is removed (refund_pending orders can still be completed or withdrawn; routes kept). Step 1 has **Save & deploy now** when the product's installer is approved and live install is on: it saves and starts the live install, landing on the terminal; otherwise the save is kept and the reason is shown.
-  - Tests: `RebootLockTest` (5). Browser-checked the customer banner and activity list on the QA database; the admin page is covered by tests only. Not run against a real VPS reboot yet.
+  - Order page step 1 shows why a save failed ("Not saved: …" box and field errors). A VPS used by another order names that order and the `orders:purge` command to free it; `orders:purge`, and reusing a released VPS on a new order, forget the old SSH host key (the VPS is usually reinstalled between tests), so it is pinned again on first connect.
+  - Tests: `RebootLockTest` (6). Browser-checked the customer banner and activity list on the QA database; the admin page is covered by tests only. Not run against a real VPS reboot yet.
