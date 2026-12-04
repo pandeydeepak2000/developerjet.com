@@ -6,6 +6,23 @@ set -eo pipefail
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 D={domain}
 
+# This VPS belongs to this order only, so a Docker app that an earlier DeveloperJet install left under
+# /opt/developerjet/ (e.g. n8n from a previous test order) is stopped to free ports 80/443. Its data volumes are
+# kept. Anything else on these ports is never touched: the step stops and says what holds the port.
+if command -v docker >/dev/null 2>&1; then
+  for p in 80 443; do
+    for dir in $(docker ps --filter "publish=$p" --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u); do
+      case "$dir" in
+        /opt/developerjet/*)
+          echo "Port $p is used by a DeveloperJet app left from an earlier install ($dir). Stopping it — its data is kept."
+          (cd "$dir" && docker compose down 2>&1 | tail -4) || true
+          ;;
+      esac
+    done
+  done
+  sleep 2
+fi
+
 for p in 80 443; do
   if ss -ltnpH "( sport = :$p )" | grep -q . && ! ss -ltnpH "( sport = :$p )" | grep -q '"caddy"'; then
     echo "Port $p is already used by another program on this server:"
