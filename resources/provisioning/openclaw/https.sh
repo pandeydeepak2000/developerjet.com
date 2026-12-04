@@ -10,7 +10,14 @@ for p in 80 443; do
   if ss -ltnpH "( sport = :$p )" | grep -q . && ! ss -ltnpH "( sport = :$p )" | grep -q '"caddy"'; then
     echo "Port $p is already used by another program on this server:"
     ss -ltnpH "( sport = :$p )" | head -3
-    echo "Stop that program (or use a clean VPS) and press Deploy again."
+    if command -v docker >/dev/null 2>&1 && ss -ltnpH "( sport = :$p )" | grep -q docker-proxy; then
+      echo "It is a Docker container:"
+      docker ps --filter "publish=$p" --format '  {{.Names}}  ({{.Image}}, project {{.Label "com.docker.compose.project.working_dir"}})' 2>/dev/null
+      for dir in $(docker ps --filter "publish=$p" --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u); do
+        [ -n "$dir" ] && echo "To stop it (its data is kept): cd $dir && docker compose down"
+      done
+    fi
+    echo "Nothing was changed. Stop that program over SSH (or reinstall the OS for a clean VPS), then press Deploy again."
     exit 3
   fi
 done

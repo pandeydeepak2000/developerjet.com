@@ -75,7 +75,7 @@ systemctl restart openclaw-gateway.service
 
 echo "Waiting for the OpenClaw Gateway on 127.0.0.1:$PORT..."
 for i in $(seq 1 45); do
-  if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$PORT/healthz"; then
+  if curl -fs -o /dev/null --max-time 3 "http://127.0.0.1:$PORT/healthz" 2>/dev/null; then
     echo "OK: the OpenClaw Gateway is running (systemd service openclaw-gateway, user $U)."
     exit 0
   fi
