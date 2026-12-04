@@ -54,6 +54,8 @@ class ServicePanelController extends Controller
             'canResetRoot' => $serverActions->canResetRootPassword($service),
             'canReinstall' => $service->status === 'active' && $serverActions->canReinstall($service),
             'liveStats' => app(ServerStats::class)->available($service) && $service->status === 'active',
+            'rebootingSince' => $serverActions->rebootStartedAt($service),
+            'serverHistory' => $service->server_id ? $serverActions->history($service, 8) : collect(),
         ]);
     }
 
@@ -67,6 +69,10 @@ class ServicePanelController extends Controller
             $result = $actions->run($service, $action, $request->user());
         } catch (OrderException $e) {
             return back()->with('error', $e->getMessage());
+        }
+
+        if ($result['ok'] && $action === 'reboot') {
+            return back()->with('success', 'Reboot started. Your server will be back in about 1–2 minutes — the buttons unlock on their own when it is online.');
         }
 
         $extra = '';

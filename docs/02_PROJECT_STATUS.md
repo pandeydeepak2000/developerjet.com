@@ -4,7 +4,7 @@ Last updated: 2026-12-04. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
-- Full suite (2026-12-04, after the My services search/filter): 544 passed (5487 assertions).
+- Full suite (2026-12-04, after the reboot lock and Save & deploy): 549 passed (5556 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -128,3 +128,8 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - Digital services: richer plan content (no prices or counts invented), required phone on every requirement form, the full requirement emailed to `sales.notify_email` with Reply-To the client, new Website Maintenance page with 3 quote plans. Production needs `php artisan db:seed --class=ServicesCatalogSeeder --force` and `--class=DocsSeeder --force`.
   - Node.js page lists exactly what the customer receives on delivery. OpenClaw and Hermes Workspace help articles rewritten for the new sign-in flow.
 - 2026-12-04 customer My services list: status tabs with counts (All / Active / Setting up / Suspended / Ended), search by name, product, plan, address, IP or #id, 20 per page, compact rows (cards on mobile), all row data eager-loaded so the query count does not grow with the number of services (tested with 45 services; browser-checked with 50 on desktop and mobile).
+- 2026-12-04 reboot lock, server activity log, Save & deploy (owner request):
+  - After Reboot (customer or staff) the service records `config.reboot_started_at`; every SSH action (actions, app login, root password, reinstall) is refused with a plain "server is rebooting" message, and the panel / order page show "Reboot in progress" with disabled buttons. The page polls every 10 s; the lock clears only when the server answers with an uptime shorter than the time since the reboot (or after 5 min reachable), and expires after 10 min regardless. "Could not reach SSH" errors now read as plain English with the technical reason in brackets.
+  - Server activity: last actions on the service from the audit trail (what, when, who, customer or staff, result, IP) on the admin order page; the customer sees their own list ("by you" / "by DeveloperJet team") in the Manage tab. No secrets are in the audit trail.
+  - Admin order page: the "Request refund" box is removed (refund_pending orders can still be completed or withdrawn; routes kept). Step 1 has **Save & deploy now** when the product's installer is approved and live install is on: it saves and starts the live install, landing on the terminal; otherwise the save is kept and the reason is shown.
+  - Tests: `RebootLockTest` (5). Browser-checked the customer banner and activity list on the QA database; the admin page is covered by tests only. Not run against a real VPS reboot yet.

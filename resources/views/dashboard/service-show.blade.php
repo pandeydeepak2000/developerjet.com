@@ -27,6 +27,10 @@
         $secretMeta = $active ? app(\App\Services\Provisioning\ServerActions::class)->appSecretMeta($service) : null;
         $second = $registry->secondDomain($service->kind);
         $secondUrl = $second && $service->secondDomain() ? 'https://'.$service->secondDomain() : null;
+        // Reboot in progress: every server button is paused until the server answers again (ServerStats clears it).
+        $rebooting = (bool) $rebootingSince;
+        $lastReboot = $serverHistory->first(fn ($h) => ($h->meta['action'] ?? null) === 'reboot' && $h->action === 'server.action');
+        $who = fn ($h) => ! $h?->user_id ? 'automation' : ((int) $h->user_id === (int) $service->user_id ? 'you' : 'DeveloperJet team');
         if ($service->kind === 'openclaw') {
             $actionInfo['reset_login'] = ['Lost the login token? Make a new one', 'Creates a new OpenClaw login token; the old one stops working. Your agent, chats and settings are kept.', 'Create a new OpenClaw login token? The old token stops working.'];
         } elseif ($service->kind === 'hermes_workspace') {
@@ -42,7 +46,7 @@
             <span class="svc-hero-icon" aria-hidden="true">{{ strtoupper(mb_substr($appName, 0, 1)) }}</span>
             <div>
                 <div class="svc-hero-title"><h2>{{ $service->label }}</h2><x-status-badge :status="$service->status" />
-                    @if ($liveStats)<span class="svc-live" data-live-status data-state="checking"><i aria-hidden="true"></i><span>Checking server…</span></span>@endif
+                    @if ($liveStats)<span class="svc-live" data-live-status data-state="{{ $rebooting ? 'rebooting' : 'checking' }}"><i aria-hidden="true"></i><span>{{ $rebooting ? 'Rebooting…' : 'Checking server…' }}</span></span>@endif
                 </div>
                 <p class="muted">{{ $appName }} · {{ $p?->name ?? '—' }} plan · {{ $sub?->cycleLabel() ?? 'Billing' }}@if ($service->renews_at) · renews {{ $service->renews_at->format('d M Y') }}@endif</p>
             </div>
@@ -52,11 +56,18 @@
             @if ($active && $secondUrl)<a class="button-primary" href="{{ $secondUrl }}" target="_blank" rel="noopener">Open Hermes Workspace ↗</a>@endif
             @if (isset($actions['reboot']))
                 <form method="POST" action="{{ route('dashboard.services.action', [$service, 'reboot']) }}" data-submit-once="Rebooting…" onsubmit="return confirm(@js($actionInfo['reboot'][2]))">@csrf
-                    <button class="button-secondary" type="submit">⟳ Reboot</button></form>
+                    <button class="button-secondary" type="submit" @disabled($rebooting)>{{ $rebooting ? '⟳ Rebooting…' : '⟳ Reboot' }}</button></form>
             @endif
             <a class="button-secondary" href="{{ $helpUrl }}">Get help</a>
         </div>
     </section>
+
+    @if ($rebooting)
+        <div class="svc-rebooting" role="status" data-reboot-watch="{{ route('dashboard.services.stats', $service) }}">
+            <span class="svc-spinner" aria-hidden="true"></span>
+            <div><strong>Reboot in progress</strong> — started {{ $rebootingSince->format('H:i') }}@if ($lastReboot) by {{ $who($lastReboot) }}@endif. Server buttons are paused until your server is back online (usually 1–2 minutes). <span data-reboot-note>This page updates on its own.</span></div>
+        </div>
+    @endif
 
     @if ($service->status === 'suspended')
         <div class="flash-warning" role="status"><strong>This service is suspended.</strong> {{ $appName }} is stopped; your data is kept. @if ($openInvoice && $openInvoice->order_id)Pay the open invoice to restore it, or @endif <a href="{{ $helpUrl }}">contact support</a>.</div>
@@ -167,13 +178,13 @@
                             @if ($isOpenClaw)<li><strong>First time on this browser?</strong> OpenClaw asks to approve it. Press “Approve my browser” below, then reload the OpenClaw page.</li>@endif
                         </ol>
                         <div class="app-secret" data-app-secret data-url="{{ route('dashboard.services.app-secret', $service) }}" data-csrf="{{ csrf_token() }}">
-                            <button type="button" class="button-secondary" data-app-secret-show>{{ $secretMeta['button'] }}</button>
+                            <button type="button" class="button-secondary" data-app-secret-show @disabled($rebooting)>{{ $secretMeta['button'] }}</button>
                             <span class="app-secret-value" data-app-secret-box hidden><code data-app-secret-value></code> <button type="button" class="link-btn" data-app-secret-copy>Copy</button></span>
                             <p class="flash-warning" data-app-secret-error hidden></p>
                         </div>
                         @if (isset($actions['approve_device']))
                             <form method="POST" action="{{ route('dashboard.services.action', [$service, 'approve_device']) }}" data-submit-once="Approving…" style="margin-top:10px">@csrf
-                                <button class="button-secondary" type="submit">Approve my browser</button></form>
+                                <button class="button-secondary" type="submit" @disabled($rebooting)>Approve my browser</button></form>
                         @endif
                         <p class="muted small" style="margin-top:10px">This {{ $isOpenClaw ? 'token' : 'password' }} is read from your server when you press the button. It is not stored by DeveloperJet. Keep it private; lost it or shared it by mistake? Use “{{ $actionInfo['reset_login'][0] }}” in the Manage tab.</p>
                     </div>
@@ -269,11 +280,11 @@
                                 <label>Type it again<input type="password" name="root_password_confirmation" minlength="12" maxlength="64" required autocomplete="new-password"></label>
                                 @error('root_password', 'rootPassword')<p class="field-error">{{ $message }}</p>@enderror
                                 <p class="muted small" style="margin:0">At least 12 characters, with letters and numbers. No spaces.</p>
-                                <button class="button-primary" type="submit">Change password</button>
+                                <button class="button-primary" type="submit" @disabled($rebooting)>Change password</button>
                             </form>
                             <div class="rootpw-or"><span>or</span></div>
                             <form method="POST" action="{{ route('dashboard.services.root-password', $service) }}" data-submit-once="Generating…" onsubmit="return confirm('Generate a new random root password now? The current password stops working immediately.')">@csrf
-                                <button class="button-secondary" type="submit" style="width:100%">Generate a strong password for me</button></form>
+                                <button class="button-secondary" type="submit" style="width:100%" @disabled($rebooting)>Generate a strong password for me</button></form>
                             <p class="muted small">The new password works at once and shows under <em>Server login</em>. Please change it here rather than with <code>passwd</code> on the server — otherwise this panel can no longer reboot or show usage.</p>
                         @else
                             <p class="small">To change the root password, <a href="{{ $helpUrl }}">contact support</a>.</p>
@@ -297,7 +308,7 @@
                     <div class="action-card">
                         <div><h3>{{ $title }}</h3><p class="muted small">{{ $desc }}</p></div>
                         <form method="POST" action="{{ route('dashboard.services.action', [$service, $key]) }}" data-submit-once="Working…" onsubmit="return confirm(@js($confirm))">@csrf
-                            <button class="button-secondary" type="submit">{{ match ($key) { 'reboot' => 'Reboot', 'restart_app' => 'Restart', 'approve_device' => 'Approve', default => in_array($service->kind, ['openclaw', 'hermes_workspace'], true) ? 'New login' : 'Reset login' } }}</button></form>
+                            <button class="button-secondary" type="submit" @disabled($rebooting)>{{ match ($key) { 'reboot' => $rebooting ? 'Rebooting…' : 'Reboot', 'restart_app' => 'Restart', 'approve_device' => 'Approve', default => in_array($service->kind, ['openclaw', 'hermes_workspace'], true) ? 'New login' : 'Reset login' } }}</button></form>
                     </div>
                 @endforeach
                 <div class="action-card">
@@ -316,6 +327,21 @@
                 </div>
             </div>
         </div>
+
+        @if ($serverHistory->isNotEmpty())
+            <div class="panel" id="server-activity"><h2>Server activity</h2>
+                <p class="muted small">The last actions run on this server from the panel — what, when and by whom.</p>
+                <ul class="svc-activity">
+                    @foreach ($serverHistory as $h)
+                        @php [$what, $state] = \App\Services\Provisioning\ServerActions::describe($h); @endphp
+                        <li><span class="svc-activity__what">{{ $what }}</span>
+                            <span class="svc-activity__who">by {{ $who($h) }}</span>
+                            <time datetime="{{ $h->created_at?->toIso8601String() }}">{{ $h->created_at?->format('d M Y, H:i') }}</time>
+                            <x-status-badge :status="$state === 'ok' ? 'completed' : 'failed'" /></li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         @if (in_array($service->kind, ['hermes_workspace', 'n8n', 'bundle', 'openclaw']))
             <div class="panel"><h2>Domain</h2>
@@ -340,7 +366,7 @@
                 <p class="small">Deletes <strong>{{ $appName }} and all of its data</strong> on this server, then installs it again from scratch — like a new server. Your IP and root login stay the same. <strong>This cannot be undone</strong>, so download anything you need first.</p>
                 <form method="POST" action="{{ route('dashboard.services.reinstall', $service) }}" class="reinstall-form" data-submit-once="Reinstalling…">@csrf
                     <label><span>Type <code>REINSTALL</code> to confirm</span><input name="confirm" autocomplete="off" required pattern="REINSTALL" placeholder="REINSTALL"></label>
-                    <button class="button-danger" type="submit">Delete everything and reinstall</button>
+                    <button class="button-danger" type="submit" @disabled($rebooting)>Delete everything and reinstall</button>
                 </form>
                 @error('confirm')<p class="field-error">{{ $message }}</p>@enderror
             </div>

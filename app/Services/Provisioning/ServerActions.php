@@ -2,12 +2,16 @@
 
 namespace App\Services\Provisioning;
 
+use App\Models\AuditLog;
 use App\Models\Deployment;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\DeploymentService;
 use App\Services\OrderException;
 use App\Support\Audit;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -54,6 +58,69 @@ class ServerActions
         return (bool) config('provisioning.live_enabled') && config('provisioning.worker') === 'ssh';
     }
 
+    /** A reboot never blocks the panel for longer than this, even if the server never answers again. */
+    public const REBOOT_WINDOW_SECONDS = 600;
+
+    /** When the reboot that is still in progress started, or null. Cleared by ServerStats once the server is back. */
+    public function rebootStartedAt(Service $service): ?Carbon
+    {
+        $at = $service->config['reboot_started_at'] ?? null;
+        if (! $at) {
+            return null;
+        }
+        $at = Carbon::parse($at);
+
+        return $at->diffInSeconds(now(), true) < self::REBOOT_WINDOW_SECONDS ? $at : null;
+    }
+
+    public function clearReboot(Service $service): void
+    {
+        $config = $service->fresh()?->config ?? [];
+        if (array_key_exists('reboot_started_at', $config)) {
+            unset($config['reboot_started_at']);
+            $service->forceFill(['config' => $config])->save();
+        }
+    }
+
+    /** Nothing else may run on the server while it reboots (it would only fail with "could not reach SSH"). */
+    private function guardReboot(Service $service): void
+    {
+        if ($at = $this->rebootStartedAt($service)) {
+            throw new OrderException('The server is rebooting (started '.$at->diffForHumans().'). The buttons work again on their own once it is back online — usually 1–2 minutes.');
+        }
+    }
+
+    /**
+     * Server actions on this service, newest first: what ran, who pressed it (customer or staff) and whether it
+     * worked. Read from the audit trail, which never holds passwords or tokens.
+     *
+     * @return Collection<int, AuditLog>
+     */
+    public function history(Service $service, int $limit = 10)
+    {
+        return AuditLog::with('user:id,name,email')
+            ->where('subject_type', $service->getMorphClass())->where('subject_id', $service->id)
+            ->whereIn('action', ['server.action', 'server.action_failed', 'server.root_password_reset', 'server.root_password_reset_failed', 'service.reinstall_started'])
+            ->latest('id')->limit($limit)->get();
+    }
+
+    /** Plain words for one history row: [what, ok]. */
+    public static function describe(AuditLog $log): array
+    {
+        $action = $log->meta['action'] ?? null;
+        $label = match ($log->action) {
+            'server.root_password_reset', 'server.root_password_reset_failed' => 'Root password changed',
+            'service.reinstall_started' => 'Reinstall fresh',
+            default => $action === 'reboot' ? 'Reboot' : (string) config('provisioning.server_actions.'.$action.'.label', Str::headline((string) $action)),
+        };
+        $state = match ($log->action) {
+            'server.action_failed', 'server.root_password_reset_failed' => 'failed',
+            default => 'ok',
+        };
+
+        return [$label, $state];
+    }
+
     /**
      * Run one action now and return [ok, message, output-tail]. Throws OrderException for things the user must fix.
      *
@@ -69,6 +136,7 @@ class ServerActions
         if (! $server) {
             throw new OrderException('No server is assigned to this service.');
         }
+        $this->guardReboot($service);
 
         $script = str_starts_with($template, '@') ? RecipeRegistry::script(substr($template, 1)) : $template;
         $secret = (string) $server->ssh_credential;
@@ -81,7 +149,7 @@ class ServerActions
             $result = $this->transport->exec($script);
         } catch (TransportException $e) {
             Audit::log('server.action_failed', $service, ['action' => $action, 'reason' => mb_substr($e->getMessage(), 0, 200)], $actor->id);
-            throw new OrderException('Could not reach the server: '.$e->getMessage());
+            throw new OrderException(self::unreachable($e));
         } finally {
             $this->transport->disconnect();
         }
@@ -98,6 +166,7 @@ class ServerActions
             match ($action) {
                 'stop_app' => $service->update(['status' => 'suspended']),
                 'start_app' => $service->update(['status' => 'active']),
+                'reboot' => $this->markRebooting($service),
                 default => null,
             };
         }
@@ -105,6 +174,19 @@ class ServerActions
         $label = config('provisioning.server_actions.'.$action.'.label');
 
         return ['ok' => $ok, 'message' => $ok ? $label.' — done.' : $label.' failed (exit '.$result['exit'].').', 'output' => $tail];
+    }
+
+    private function markRebooting(Service $service): void
+    {
+        $service->forceFill(['config' => array_merge($service->fresh()->config ?? [], ['reboot_started_at' => now()->toIso8601String()])])->save();
+        $service->refresh();
+        Cache::forget(ServerStats::cacheKey($service));
+    }
+
+    /** Customers see a plain explanation; the technical reason stays in brackets for staff and support. */
+    private static function unreachable(TransportException $e): string
+    {
+        return 'Could not reach the server right now — it may be restarting, or SSH is blocked by a firewall. Wait a minute and try again. ('.$e->getMessage().')';
     }
 
     /**
@@ -130,6 +212,7 @@ class ServerActions
     {
         $meta = $this->appSecretMeta($service) ?? throw new OrderException('This service has no app login to show.');
         $server = $service->server ?? throw new OrderException('No server is assigned to this service.');
+        $this->guardReboot($service);
         $template = $meta['script'];
         $script = str_starts_with($template, '@') ? RecipeRegistry::script(substr($template, 1)) : $template;
 
@@ -141,7 +224,7 @@ class ServerActions
             $result = $this->transport->exec($script);
         } catch (TransportException $e) {
             Audit::log('server.app_secret_failed', $service, ['reason' => mb_substr($e->getMessage(), 0, 200)], $actor->id);
-            throw new OrderException('Could not reach the server: '.$e->getMessage());
+            throw new OrderException(self::unreachable($e));
         } finally {
             $this->transport->disconnect();
         }
@@ -179,6 +262,7 @@ class ServerActions
         if (! $this->canResetRootPassword($service)) {
             throw new OrderException('Root password reset is not available for this server.');
         }
+        $this->guardReboot($service);
         $server = $service->server;
         $new = $chosen ?? Str::password(20, symbols: false);
         $encoded = base64_encode($new);
@@ -191,7 +275,7 @@ class ServerActions
             $result = $this->transport->exec("set -e\nnew=\$(printf '%s' '{$encoded}' | base64 -d)\nprintf 'root:%s\\n' \"\$new\" | chpasswd\necho 'Root password changed.'");
         } catch (TransportException $e) {
             Audit::log('server.root_password_reset_failed', $service, ['reason' => mb_substr(str_replace($new, '••••', $e->getMessage()), 0, 200)], $actor->id);
-            throw new OrderException('Could not reach the server: '.$e->getMessage());
+            throw new OrderException(self::unreachable($e));
         } finally {
             $this->transport->disconnect();
         }

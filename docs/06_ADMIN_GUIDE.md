@@ -127,6 +127,11 @@ Ye DeveloperJet ka sabse zaroori kaam hai. Ek nazar mein:
 - IP badalne par purana "host fingerprint" hat jaata hai.
 - Pehle se inventory mein pada server bhi dropdown se chun sakte ho.
 
+**Save ke baad install kaise hoga?**
+- Agar product ka installer approved hai (aur automatic install ON hai), step 1 mein **▶ Save & deploy now** button milta hai: details save hoti hain aur install turant shuru ho jaata hai — aap seedha live terminal par pahunchte ho. Install poora hone par service apne aap Active ho jaati hai aur client ko email jaata hai.
+- **Save only** dabaoge to details save hongi aur neeche step 2 (Install) dikhega — wahan **▶ Deploy** dabao.
+- Installer approved nahi hai (jaise OpenClaw jab tak Settings mein tick nahi kiya) to sirf **Save** button aata hai, aur step 2 mein likha hota hai ki kyun Deploy band hai. Tab ya to Settings → Provisioning & gating mein approve karo (test VPS par chalane ke baad), ya SSH se khud install karke "mark delivered" dabao.
+
 ### Step 2: Install (Deploy aur live terminal)
 
 ![Order page — Step 2: Deploy](screens/admin/03b-order-install.jpg)
@@ -168,11 +173,15 @@ Service Active hone ke baad ye buttons milte hain (product ke hisaab se):
 
 Suspend aur Reinstall ke liye `servers.edit` permission bhi chahiye.
 
-### Neeche: Billing, Timeline, Refund
+**Reboot lock:** Reboot dabate hi (admin ya client, koi bhi) us server ke saare buttons **lock** ho jaate hain aur dono jagah "Reboot in progress" dikhta hai. Page har ~10 second check karta hai; server wapas online aate hi (naya uptime dikhe tab) buttons apne aap khul jaate hain. Isse "Could not reach SSH" wala error nahi aata. Server 10 minute mein bhi na aaye to lock apne aap hat jaata hai — tab supplier panel se server check karo.
+
+**Server activity (kisne kya kiya):** order page par har service ke neeche **Server activity** khol ke dekho — kab, kaunsa action (Reboot, Restart app, Reset login, Root password change, Reinstall), kisne dabaya (naam + email, **Customer** ya **Staff**), result aur IP. Client ko bhi Manage tab mein apni list dikhti hai ("by you" / "by DeveloperJet team").
+
+### Neeche: Billing, Timeline
 
 - **Billing card:** items, discount, tax, wallet se kitna kata, total, billing naam/phone/GSTIN, payment attempts, invoice PDF.
 - **Cancel order:** sirf unpaid order, reason zaroori.
-- **Request refund → Complete refund:** paisa client ke wallet mein, ya "gateway se manually refund kiya" chuno. Credit note apne aap banta hai. Complete karne ke liye refund + approve dono permission chahiye.
+- **Refund:** order page par ab "Request refund" box nahi hai (refund offer nahi karte). Agar koi purana order pehle se *refund pending* hai, to wahi **Complete refund** / **Withdraw refund request** dikhte hain.
 - **Timeline:** order ki poori kahani. **Add note** se note likho; "Internal" tick ho to client ko nahi dikhta.
 
 ### AI All-Access order
@@ -421,7 +430,7 @@ Delivery ke baad client ke dashboard mein uska VPS panel hota hai. Ye admin pane
 |---|---|
 | **Overview** | Online/offline, live CPU, RAM, disk, network, uptime (har minute), server details, getting started |
 | **Login & SSH** | IP, `root`, password (Show/Copy), SSH aur PuTTY ka tareeka. **Apna root password badalna** ya strong password banwana |
-| **Manage** | Reboot, Restart app, Reset app login, Upgrade request, Domain, **Reinstall fresh** (`REINSTALL` type karke) |
+| **Manage** | Reboot, Restart app, Reset app login, Upgrade request, Domain, **Reinstall fresh** (`REINSTALL` type karke), **Server activity** (kab kya chala, kisne) |
 | **Sign in box** (OpenClaw/Workspace/Bundle) | **Show login token** ya **Show password**: server se usi waqt padha jaata hai, DeveloperJet mein save ya log nahi hota. OpenClaw mein **Approve my browser** bhi |
 | **Billing** | Plan, renewal date, invoices |
 

@@ -103,6 +103,8 @@
 [data-theme="dark"] .dj-app .key-row{border-top-color:var(--c-line)}
 [data-theme="dark"] .dj-app .key-row code,[data-theme="dark"] .dj-app .ai-pick code{background:var(--c-card-2)}
 [data-theme="dark"] .dj-app .dash-chip-link.is-danger{background:var(--c-card)}
+[data-theme="dark"] .dj-app .svc-activity li{border-top-color:var(--c-line)}
+[data-theme="dark"] .dj-app .svc-activity__who,[data-theme="dark"] .dj-app .svc-activity time{color:var(--c-muted)}
 [data-theme="dark"] .dj-app .svc-tabs a:hover{background:var(--c-card-2);color:var(--c-text)}
 [data-theme="dark"] .dj-app .gauge-value{color:var(--c-text)}
 [data-theme="dark"] .dj-app .usage-charts figcaption{color:var(--c-text)}

@@ -224,6 +224,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/services/{service}/reset', [Admin\DeploymentController::class, 'reset'])->name('admin.services.reset');
         Route::post('/services/{service}/action/{action}', [Admin\DeploymentController::class, 'action'])->whereIn('action', ['reboot', 'restart_app', 'reset_login', 'stop_app', 'start_app', 'approve_device'])->name('admin.services.action');
         Route::post('/services/{service}/reinstall', [Admin\DeploymentController::class, 'reinstall'])->name('admin.services.reinstall');
+        Route::get('/services/{service}/reboot-status', [Admin\DeploymentController::class, 'rebootStatus'])->middleware('throttle:vps-stats')->name('admin.services.reboot-status');
         Route::post('/services/{service}/access', [Admin\DeploymentController::class, 'deliverAccess'])->name('admin.services.access');
         Route::post('/services/{service}/access-status', [Admin\DeploymentController::class, 'accessStatus'])->name('admin.services.access-status');
         Route::post('/services/{service}/deploy', [Admin\DeploymentController::class, 'deploy'])->middleware('throttle:20,1')->name('admin.services.deploy');

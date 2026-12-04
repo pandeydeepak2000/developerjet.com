@@ -36,6 +36,12 @@
             $serverActions = $delivered ? app(\App\Services\Provisioning\ServerActions::class)->available($service) : [];
             $lastDeployment = \App\Models\Deployment::where('service_id', $service->id)->latest('id')->first();
             $second = $service->needsDomain() ? app(\App\Services\Provisioning\RecipeRegistry::class)->secondDomain($service->kind) : null;
+            $sa = app(\App\Services\Provisioning\ServerActions::class);
+            $rebootingSince = $delivered ? $sa->rebootStartedAt($service) : null;
+            $serverHistory = $service->server_id ? $sa->history($service, 10) : collect();
+            $deployRegistry = app(\App\Services\Provisioning\RecipeRegistry::class);
+            $canDeployNow = $u->hasPermission('deployments.deploy') && config('provisioning.live_enabled') && config('provisioning.worker') === 'ssh'
+                && $deployRegistry->gateOpen($service->kind) && collect($deployRegistry->steps($service->kind))->every(fn ($st) => $deployRegistry->approved($st, $service->kind));
             $step = $delivered ? 3 : ($srv && (! $askAddress || $service->appDomain()) && (! $second || $service->secondDomain()) ? 2 : 1);
         @endphp
         @if ($service->kind === 'ai_access')
@@ -118,7 +124,15 @@
                             <label>Disk (GB) <input type="number" name="disk_gb" min="1" max="65536" required value="{{ old('disk_gb', $service->config['confirmed_resources']['disk_gb'] ?? '') }}"></label>
                         @endunless
                     </div>
-                    <div class="admin-form-actions"><button class="admin-btn" type="submit">{{ $srv ? 'Update' : 'Save' }}</button></div>
+                    <div class="admin-form-actions">
+                        @if ($canDeployNow)
+                            <button class="admin-btn admin-btn-lg" type="submit" name="deploy_now" value="1">▶ {{ $srv ? 'Update' : 'Save' }} &amp; deploy now</button>
+                            <button class="admin-btn admin-btn-quiet" type="submit">{{ $srv ? 'Update only' : 'Save only' }}</button>
+                        @else
+                            <button class="admin-btn" type="submit">{{ $srv ? 'Update' : 'Save' }}</button>
+                        @endif
+                    </div>
+                    <p class="muted small" style="margin:8px 0 0">@if ($canDeployNow)<strong>Save &amp; deploy now</strong> saves these details and starts the install straight away — you land on the live terminal, and when it finishes the customer is set to Active and emailed.@else After saving, step 2 (Install) appears below: press <strong>▶ Deploy</strong> there.@endif</p>
                 </form>
             @endif
 
@@ -195,19 +209,23 @@
                             ];
                             $canSuspend = $u->hasPermission('servers.edit');
                         @endphp
+                        @if ($rebootingSince)
+                            <p class="dj-run-status dj-run-running" style="margin-top:12px" data-reboot-watch="{{ route('admin.services.reboot-status', $service) }}"><span class="dj-dot" aria-hidden="true"></span>
+                                <strong>Reboot in progress</strong> — started {{ $rebootingSince->format('H:i') }}. Server buttons are locked until it is back online (usually 1–2 minutes). <span data-reboot-note>This page refreshes on its own.</span></p>
+                        @endif
                         <div class="dj-deploy-row" style="margin-top:12px">
                             @foreach (['reboot', 'restart_app', 'reset_login'] as $a)
                                 @isset($serverActions[$a])
                                     <form method="POST" action="{{ route('admin.services.action', [$service, $a]) }}" class="admin-inline-form" data-submit-once="Working…" onsubmit="return confirm(@js($confirms[$a]))">@csrf
-                                        <button class="admin-btn admin-btn-quiet" type="submit">{{ $serverActions[$a] }}</button></form>
+                                        <button class="admin-btn admin-btn-quiet" type="submit" @disabled($rebootingSince)>{{ $a === 'reboot' && $rebootingSince ? 'Rebooting…' : $serverActions[$a] }}</button></form>
                                 @endisset
                             @endforeach
                             @if ($canSuspend && $service->status === 'active' && isset($serverActions['stop_app']))
                                 <form method="POST" action="{{ route('admin.services.action', [$service, 'stop_app']) }}" class="admin-inline-form" data-submit-once="Suspending…" onsubmit="return confirm(@js($confirms['stop_app']))">@csrf
-                                    <button class="admin-btn admin-btn-danger" type="submit">Suspend</button></form>
+                                    <button class="admin-btn admin-btn-danger" type="submit" @disabled($rebootingSince)>Suspend</button></form>
                             @elseif ($canSuspend && $service->status === 'suspended' && isset($serverActions['start_app']))
                                 <form method="POST" action="{{ route('admin.services.action', [$service, 'start_app']) }}" class="admin-inline-form" data-submit-once="Starting…" onsubmit="return confirm(@js($confirms['start_app']))">@csrf
-                                    <button class="admin-btn" type="submit">Unsuspend</button></form>
+                                    <button class="admin-btn" type="submit" @disabled($rebootingSince)>Unsuspend</button></form>
                             @endif
                         </div>
                         @if ($canSuspend && isset($serverActions['wipe_app']))
@@ -215,13 +233,27 @@
                                 <summary>Reinstall fresh (delete everything)</summary>
                                 <p class="muted small">Deletes {{ config('provisioning.recipes.'.$service->kind.'.label', 'the app') }} and <strong>all its data</strong> on this server, then installs it again like new. The customer's other files and the operating system are not touched — for a full OS reinstall use your VPS supplier's panel.</p>
                                 <form method="POST" action="{{ route('admin.services.reinstall', $service) }}" class="admin-inline-form" data-submit-once="Deleting…" onsubmit="return confirm('Delete the app and ALL its data, then reinstall fresh? This cannot be undone.')">@csrf
-                                    <button class="admin-btn admin-btn-danger" type="submit">Delete app &amp; reinstall fresh</button></form>
+                                    <button class="admin-btn admin-btn-danger" type="submit" @disabled($rebootingSince)>Delete app &amp; reinstall fresh</button></form>
                             </details>
                         @endif
                     @elseif (! $serverActions)
                         <p class="muted small" style="margin-top:8px">Reboot, suspend and reinstall buttons appear here when automatic install (SSH) is switched on.</p>
                     @endif
                 </div>
+            @endif
+
+            @if ($serverHistory->isNotEmpty())
+                <details class="admin-advanced" @if ($rebootingSince) open @endif>
+                    <summary>Server activity ({{ $serverHistory->count() }}) — who rebooted, restarted or reset what</summary>
+                    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>When</th><th>Action</th><th>By</th><th>Result</th></tr></thead><tbody>
+                        @foreach ($serverHistory as $h)
+                            @php [$what, $state] = \App\Services\Provisioning\ServerActions::describe($h); $isCustomer = $h->user_id && (int) $h->user_id === (int) $service->user_id; @endphp
+                            <tr><td>{{ $h->created_at?->format('d M Y, H:i:s') }}</td><td>{{ $what }}</td>
+                                <td>@if ($h->user){{ $h->user->name }} <small class="muted">{{ $h->user->email }}</small>@else<span class="muted">System</span>@endif <span class="badge {{ $isCustomer ? 'badge-neutral' : 'badge-good' }}">{{ $isCustomer ? 'Customer' : ($h->user_id ? 'Staff' : 'Automation') }}</span></td>
+                                <td><x-status-badge :status="$state === 'ok' ? 'completed' : 'failed'" />@if ($h->ip) <small class="muted">{{ $h->ip }}</small>@endif</td></tr>
+                        @endforeach
+                    </tbody></table></div>
+                </details>
             @endif
         </section>
     @endforeach
@@ -249,17 +281,12 @@
 
             @php
                 $canCancel = $u->hasPermission('orders.edit') && ! $order->paid_at && ! in_array($order->status, ['cancelled', 'refunded']);
-                $canRefund = $u->hasPermission('orders.refund') && in_array($order->status, ['awaiting_provisioning', 'active', 'failed']) && $order->paid_at;
             @endphp
-            @if ($canCancel || $canRefund || $order->status === 'refund_pending')
+            @if ($canCancel || $order->status === 'refund_pending')
                 <h2>Actions</h2>
                 @if ($canCancel)
                     <form method="POST" action="{{ route('admin.orders.cancel', $order) }}" class="admin-inline-form" onsubmit="return confirm('Cancel this order?')">@csrf
                         <input name="reason" placeholder="Reason" required maxlength="500"><button class="admin-btn admin-btn-danger" type="submit">Cancel order</button></form>
-                @endif
-                @if ($canRefund)
-                    <form method="POST" action="{{ route('admin.orders.refund-request', $order) }}" class="admin-inline-form">@csrf
-                        <input name="reason" placeholder="Refund reason" required maxlength="500"><button class="admin-btn admin-btn-quiet" type="submit">Request refund</button></form>
                 @endif
                 @if ($order->status === 'refund_pending')
                     @if ($u->hasPermission('orders.refund') && $u->hasPermission('orders.approve'))

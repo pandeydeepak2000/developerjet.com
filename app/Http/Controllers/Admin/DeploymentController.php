@@ -10,6 +10,7 @@ use App\Services\DeploymentService;
 use App\Services\OrderException;
 use App\Services\Provisioning\RecipeRegistry;
 use App\Services\Provisioning\ServerActions;
+use App\Services\Provisioning\ServerStats;
 use App\Support\Audit;
 use App\Support\Setting;
 use Illuminate\Http\JsonResponse;
@@ -155,7 +156,7 @@ class DeploymentController extends Controller
                 return back()->withInput($request->except('ssh_password'))->with('error', $e->getMessage());
             }
 
-            return back()->with('success', 'Server assigned'.($domain ? ' and app address set to '.$domain : '').'. Next: click Deploy.');
+            return $this->afterSave($request, $service, 'Server assigned'.($domain ? ' and app address set to '.$domain : '').'.');
         }
 
         // The same IP may already be in inventory: reuse it only if it is this service's server or free.
@@ -203,7 +204,43 @@ class DeploymentController extends Controller
             return back()->withInput($request->except('ssh_password'))->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Server details saved'.($domain ? ' and app address set to '.$domain : '').'. Next: click Deploy.');
+        return $this->afterSave($request, $service, 'Server details saved'.($domain ? ' and app address set to '.$domain : '').'.');
+    }
+
+    /**
+     * After step 1: with "Save & deploy" the install starts at once and staff land on the live terminal. If Deploy
+     * cannot run yet (installer not approved, address missing…), the save is kept and the reason is shown.
+     */
+    private function afterSave(Request $request, Service $service, string $saved): RedirectResponse
+    {
+        if (! $request->boolean('deploy_now')) {
+            return back()->with('success', $saved.' Next: press ▶ Deploy in step 2 to install.');
+        }
+        if (! $request->user()->hasPermission('deployments.deploy')) {
+            return back()->with('success', $saved)->with('error', 'You do not have permission to deploy. Ask an admin to press Deploy.');
+        }
+
+        $registry = app(RecipeRegistry::class);
+        $liveOn = config('provisioning.live_enabled') && $this->deployments->worker()->isLive();
+        $why = match (true) {
+            ! $liveOn => 'automatic install is switched off, so install over SSH and press "mark delivered".',
+            ! $registry->gateOpen($service->kind) => 'the '.($registry->gate($service->kind)['name'] ?? 'product').' installer is not approved yet (Settings → Provisioning & gating).',
+            default => null,
+        };
+        if ($why) {
+            return back()->with('success', $saved)->with('error', 'Saved, but the install did not start: '.$why);
+        }
+
+        try {
+            if ($service->order?->status === 'failed') {
+                $this->deployments->prepareRetry($service, $request->user());
+            }
+            $deployment = $this->deployments->deploy($service->fresh('order', 'server', 'plan.resourceProfile'), $request->user(), 'live');
+        } catch (OrderException $e) {
+            return back()->with('success', $saved)->with('error', 'Saved, but the install did not start: '.$e->getMessage());
+        }
+
+        return redirect()->route('admin.deployments.show', $deployment)->with('success', $saved.' Install started — follow it in the terminal below.');
     }
 
     /** Start the setup again from step 1 (server back to inventory, address cleared). The VPS itself is not touched. */
@@ -283,10 +320,23 @@ class DeploymentController extends Controller
             ! $result['ok'] => $result['message'].' '.$result['output'],
             $action === 'stop_app' => 'Suspended: the app is stopped and the customer sees the service as suspended. Data is kept.',
             $action === 'start_app' => 'Unsuspended: the app is running again.',
+            $action === 'reboot' => 'Reboot started. The server is back in about 1–2 minutes; server buttons stay locked until then (the customer sees the same).',
             default => $result['message'],
         };
 
         return back()->with($result['ok'] ? 'success' : 'error', $message);
+    }
+
+    /** Polled by the order page while a reboot runs: is the server back yet? (Clears the reboot lock when it is.) */
+    public function rebootStatus(Request $request, Service $service, ServerStats $stats): JsonResponse
+    {
+        abort_unless($request->user()->hasPermission('deployments.deploy'), 403);
+        if (! $stats->available($service)) {
+            return response()->json(['rebooting' => false, 'ok' => false])->header('Cache-Control', 'no-store, private');
+        }
+        $snap = $stats->snapshot($service);
+
+        return response()->json(['rebooting' => (bool) ($snap['rebooting'] ?? false), 'ok' => (bool) $snap['ok']])->header('Cache-Control', 'no-store, private');
     }
 
     /** Reinstall fresh: delete the app and all its data, then watch a brand-new install in the terminal. */

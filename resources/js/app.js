@@ -868,9 +868,10 @@ if (usagePanel) {
             const d = await res.json();
             const err = $('[data-stats-error]');
             if (!d.ok) {
-                err.hidden = false;
+                // While a reboot runs the banner above explains it; the badge just says so.
+                err.hidden = Boolean(d.rebooting);
                 err.textContent = d.message;
-                live('offline', 'Not reachable');
+                live(d.rebooting ? 'rebooting' : 'offline', d.rebooting ? 'Rebooting…' : 'Not reachable');
                 $('[data-stats-updated]').textContent = `Last check ${time(new Date())}`;
                 return;
             }
@@ -904,4 +905,30 @@ if (usagePanel) {
     tick();
     setInterval(tick, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+}
+
+// Reboot in progress: check every few seconds and reload once the server is back online (buttons unlock then).
+const rebootWatch = document.querySelector('[data-reboot-watch]');
+if (rebootWatch) {
+    const started = Date.now();
+    const note = rebootWatch.querySelector('[data-reboot-note]');
+    const check = async () => {
+        if (Date.now() - started > 11 * 60 * 1000) {
+            if (note) note.textContent = 'This is taking longer than usual. Reload the page, or open a support ticket if it stays offline.';
+            return;
+        }
+        try {
+            const res = await fetch(rebootWatch.dataset.rebootWatch, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (res.ok) {
+                const d = await res.json();
+                if (!d.rebooting) {
+                    if (note) note.textContent = d.ok ? 'Back online — refreshing…' : 'Refreshing…';
+                    window.location.reload();
+                    return;
+                }
+            }
+        } catch (e) { /* keep waiting */ }
+        setTimeout(check, 10000);
+    };
+    setTimeout(check, 10000);
 }

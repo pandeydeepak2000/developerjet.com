@@ -3,6 +3,7 @@
 namespace App\Services\Provisioning;
 
 use App\Models\Service;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -34,20 +35,71 @@ class ServerStats
             return ['ok' => false, 'message' => 'Live usage is not available for this service yet.'];
         }
 
-        $key = 'server-stats:'.$service->server_id;
-        if ($cached = Cache::get($key)) {
-            return $cached;
+        $key = self::cacheKey($service);
+        $rebootAt = $this->actions->rebootStartedAt($service);
+        if (! $rebootAt && ($cached = Cache::get($key))) {
+            return $cached + ['rebooting' => false];
+        }
+
+        if ($rebootAt) {
+            return $this->whileRebooting($service, $rebootAt);
         }
 
         $result = $this->read($service);
         Cache::put($key, $result, $result['ok'] ? self::CACHE_SECONDS : self::FAIL_CACHE_SECONDS);
 
-        return $result;
+        return $result + ['rebooting' => false];
+    }
+
+    /** Seconds a reboot is given before the first check (the server needs a moment to go down). */
+    public const REBOOT_GRACE_SECONDS = 20;
+
+    /** Throttle for checks while a reboot is in progress, so a panel polling every few seconds stays cheap. */
+    public const REBOOT_CHECK_SECONDS = 8;
+
+    /**
+     * While a reboot is in progress: answer "rebooting" until the server is reachable again AND has really
+     * restarted (its uptime is shorter than the time since the reboot was pressed), then clear the reboot so the
+     * panel's buttons work again. After a few minutes a reachable server counts as back even without a new uptime.
+     *
+     * @return array<string, mixed>
+     */
+    private function whileRebooting(Service $service, Carbon $at): array
+    {
+        $elapsed = (int) $at->diffInSeconds(now(), true);
+        $waiting = ['ok' => false, 'rebooting' => true, 'since' => $at->toIso8601String(),
+            'message' => 'Your server is rebooting. This usually takes 1–2 minutes — this page updates on its own.'];
+        if ($elapsed < self::REBOOT_GRACE_SECONDS) {
+            return $waiting;
+        }
+
+        $throttle = 'server-stats-reboot:'.$service->server_id;
+        if (Cache::has($throttle)) {
+            return $waiting;
+        }
+        Cache::put($throttle, true, self::REBOOT_CHECK_SECONDS);
+
+        $result = $this->read($service);
+        $restarted = $result['ok'] && (($result['uptime'] ?? PHP_INT_MAX) <= $elapsed + 30 || $elapsed >= 300);
+        if (! $restarted) {
+            return $waiting;
+        }
+
+        $this->actions->clearReboot($service);
+        Cache::forget($throttle);
+        Cache::put(self::cacheKey($service), $result, self::CACHE_SECONDS);
+
+        return $result + ['rebooting' => false, 'back_online' => true];
+    }
+
+    public static function cacheKey(Service $service): string
+    {
+        return 'server-stats:'.$service->server_id;
     }
 
     public function forget(Service $service): void
     {
-        Cache::forget('server-stats:'.$service->server_id);
+        Cache::forget(self::cacheKey($service));
     }
 
     /** @return array<string, mixed> */
