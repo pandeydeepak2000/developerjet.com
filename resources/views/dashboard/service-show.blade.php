@@ -22,7 +22,18 @@
             'reboot' => ['Reboot server', 'Restart the whole VPS. Back online in about 1–2 minutes.', 'Reboot your server now? It will be back in about 1–2 minutes.'],
             'restart_app' => ['Restart '.$appName, 'Fixes most hangs. '.$appName.' is unavailable for a few seconds.', 'Restart '.$appName.' now? It is unavailable for a few seconds.'],
             'reset_login' => ['Forgot '.$appName.' password? Reset login', 'Create the owner account again. Your workflows and credentials are kept.', 'Reset the '.$appName.' login? You will create the owner account again on the next visit. Your workflows and credentials are kept.'],
+            'approve_device' => ['Approve my browser', 'After entering the login token, OpenClaw asks to approve a new browser. Press this, then reload the OpenClaw page.', 'Approve the browser(s) waiting for OpenClaw pairing now?'],
         ];
+        $secretMeta = $active ? app(\App\Services\Provisioning\ServerActions::class)->appSecretMeta($service) : null;
+        $second = $registry->secondDomain($service->kind);
+        $secondUrl = $second && $service->secondDomain() ? 'https://'.$service->secondDomain() : null;
+        if ($service->kind === 'openclaw') {
+            $actionInfo['reset_login'] = ['Lost the login token? Make a new one', 'Creates a new OpenClaw login token; the old one stops working. Your agent, chats and settings are kept.', 'Create a new OpenClaw login token? The old token stops working.'];
+        } elseif ($service->kind === 'hermes_workspace') {
+            $actionInfo['reset_login'] = ['Forgot the Workspace password? Make a new one', 'Creates a new Hermes Workspace password. Your files and agent data are kept.', 'Create a new Hermes Workspace password? The old one stops working.'];
+        } elseif ($service->kind === 'bundle') {
+            $actionInfo['reset_login'] = ['Forgot a password? Reset logins', 'n8n: create the owner account again (workflows kept). Hermes Workspace: a new password is made (files kept).', 'Reset the n8n login and make a new Hermes Workspace password? Your workflows and files are kept.'];
+        }
     @endphp
 
     {{-- Header: what it is, its live state, and the things the customer does most. --}}
@@ -37,7 +48,8 @@
             </div>
         </div>
         <div class="svc-hero-actions">
-            @if ($active && $service->url)<a class="button-primary" href="{{ $service->url }}" target="_blank" rel="noopener">Open {{ $appName }} ↗</a>@endif
+            @if ($active && $service->url)<a class="button-primary" href="{{ $service->url }}" target="_blank" rel="noopener">Open {{ $secondUrl ? 'n8n' : $appName }} ↗</a>@endif
+            @if ($active && $secondUrl)<a class="button-primary" href="{{ $secondUrl }}" target="_blank" rel="noopener">Open Hermes Workspace ↗</a>@endif
             @if (isset($actions['reboot']))
                 <form method="POST" action="{{ route('dashboard.services.action', [$service, 'reboot']) }}" data-submit-once="Rebooting…" onsubmit="return confirm(@js($actionInfo['reboot'][2]))">@csrf
                     <button class="button-secondary" type="submit">⟳ Reboot</button></form>
@@ -140,10 +152,32 @@
                         <div><dt>Operating system</dt><dd>{{ $srv?->os_name ?: ($active ? 'Ubuntu' : '—') }}</dd></div>
                         <div><dt>Size</dt><dd>{{ $size }}</dd></div>
                         <div><dt>Installed software</dt><dd>{{ $appName }}</dd></div>
-                        @if ($service->needsDomain())<div><dt>App address</dt><dd>{{ $service->appDomain() ?? '—' }}</dd></div>@endif
+                        @if ($service->needsDomain())<div><dt>{{ $second['main_label'] ?? 'App address' }}</dt><dd>{{ $service->appDomain() ?? '—' }}</dd></div>@endif
+                        @if ($second)<div><dt>{{ $second['label'] }}</dt><dd>{{ $service->secondDomain() ?? '—' }}</dd></div>@endif
                         @if ($active && $srv)<div><dt>SSH</dt><dd><code>{{ $srv->ssh_user }}{{ '@'.$srv->ip_address }}</code> · port {{ $srv->ssh_port }}</dd></div>@endif
                         <div><dt>Access</dt><dd>{{ $unmanaged ? 'Full root (self-hosted)' : 'Restricted' }}</dd></div>                    </dl>
                 </div>
+
+                @if ($secretMeta)
+                    @php $loginUrl = $secondUrl ?? $service->url; $isOpenClaw = $service->kind === 'openclaw'; @endphp
+                    <div class="panel" id="app-login"><h2>Sign in to {{ $isOpenClaw ? 'OpenClaw' : 'Hermes Workspace' }}</h2>
+                        <ol class="start-steps">
+                            <li><strong>Open {{ $isOpenClaw ? 'OpenClaw' : 'Hermes Workspace' }}</strong> — @if ($loginUrl)<a href="{{ $loginUrl }}" target="_blank" rel="noopener">{{ $loginUrl }}</a>@else your app address @endif</li>
+                            <li><strong>Press “{{ $secretMeta['button'] }}”</strong> below, copy it and paste it {{ $isOpenClaw ? 'into the “Gateway secret” field' : 'into the password field' }} on the login screen.</li>
+                            @if ($isOpenClaw)<li><strong>First time on this browser?</strong> OpenClaw asks to approve it. Press “Approve my browser” below, then reload the OpenClaw page.</li>@endif
+                        </ol>
+                        <div class="app-secret" data-app-secret data-url="{{ route('dashboard.services.app-secret', $service) }}" data-csrf="{{ csrf_token() }}">
+                            <button type="button" class="button-secondary" data-app-secret-show>{{ $secretMeta['button'] }}</button>
+                            <span class="app-secret-value" data-app-secret-box hidden><code data-app-secret-value></code> <button type="button" class="link-btn" data-app-secret-copy>Copy</button></span>
+                            <p class="flash-warning" data-app-secret-error hidden></p>
+                        </div>
+                        @if (isset($actions['approve_device']))
+                            <form method="POST" action="{{ route('dashboard.services.action', [$service, 'approve_device']) }}" data-submit-once="Approving…" style="margin-top:10px">@csrf
+                                <button class="button-secondary" type="submit">Approve my browser</button></form>
+                        @endif
+                        <p class="muted small" style="margin-top:10px">This {{ $isOpenClaw ? 'token' : 'password' }} is read from your server when you press the button. It is not stored by DeveloperJet. Keep it private; lost it or shared it by mistake? Use “{{ $actionInfo['reset_login'][0] }}” in the Manage tab.</p>
+                    </div>
+                @endif
 
                 @if ($keyHelp)
                     <div class="panel" id="ai"><h2>{{ $service->kind === 'n8n' ? 'Getting started' : 'Add your AI API key' }}</h2>
@@ -263,7 +297,7 @@
                     <div class="action-card">
                         <div><h3>{{ $title }}</h3><p class="muted small">{{ $desc }}</p></div>
                         <form method="POST" action="{{ route('dashboard.services.action', [$service, $key]) }}" data-submit-once="Working…" onsubmit="return confirm(@js($confirm))">@csrf
-                            <button class="button-secondary" type="submit">{{ $key === 'reboot' ? 'Reboot' : ($key === 'restart_app' ? 'Restart' : 'Reset login') }}</button></form>
+                            <button class="button-secondary" type="submit">{{ match ($key) { 'reboot' => 'Reboot', 'restart_app' => 'Restart', 'approve_device' => 'Approve', default => in_array($service->kind, ['openclaw', 'hermes_workspace'], true) ? 'New login' : 'Reset login' } }}</button></form>
                     </div>
                 @endforeach
                 <div class="action-card">

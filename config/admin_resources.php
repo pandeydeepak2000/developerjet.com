@@ -122,7 +122,7 @@ return [
     'service_requests' => [
         'model' => ServiceRequest::class, 'module' => 'projects', 'title' => 'Quote requests', 'search' => ['number'], 'actions' => [], 'with' => ['user', 'plan'], 'row_link' => 'admin.requests.show',
         'columns' => [['number', 'Number'], ['user.email', 'Customer'], ['kind', 'Kind'], ['plan.name', 'Plan'], ['quote_minor', 'Quote', 'money'], ['status', 'Status', 'badge'], ['created_at', 'Submitted', 'date']],
-        'filters' => [['status', 'Status', ['submitted' => 'Submitted', 'quoted' => 'Quoted', 'accepted' => 'Accepted', 'declined' => 'Declined']], ['kind', 'Kind', ['wordpress' => 'WordPress', 'laravel' => 'Laravel', 'web' => 'Web', 'seo' => 'SEO', 'ai_access' => 'AI All-Access']]],
+        'filters' => [['status', 'Status', ['submitted' => 'Submitted', 'quoted' => 'Quoted', 'accepted' => 'Accepted', 'declined' => 'Declined']], ['kind', 'Kind', ['wordpress' => 'WordPress', 'laravel' => 'Laravel', 'web' => 'Web', 'seo' => 'SEO', 'maintenance' => 'Website maintenance', 'ai_access' => 'AI All-Access']]],
     ],
     'departments' => [
         // Creating/editing departments (incl. SLA targets and alert inbox) needs tickets.assign (supervisors), not tickets.edit.

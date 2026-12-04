@@ -36,9 +36,14 @@ return [
             'intro' => 'Connect over SSH, save your key for the Hermes agent, then restart it:',
             'commands' => ['hermes config set OPENROUTER_API_KEY your-key-here', 'hermes model', 'hermes gateway restart'],
         ],
+        // OpenClaw runs as the "openclaw" user (docs.openclaw.ai/cli/models: paste-api-key reads the key from the prompt).
         'openclaw' => [
-            'intro' => 'Connect over SSH and run the OpenClaw setup for OpenRouter (it asks for the key):',
-            'commands' => ['openclaw onboard --auth-choice openrouter-api-key', 'openclaw models status'],
+            'intro' => 'Connect over SSH as root, switch to the OpenClaw user, paste your OpenRouter key when asked, then go back to root and restart OpenClaw:',
+            'commands' => ['sudo -iu openclaw', 'openclaw models auth paste-api-key --provider openrouter', 'openclaw models status', 'exit', 'systemctl restart openclaw-gateway'],
+        ],
+        'hermes_workspace' => [
+            'intro' => 'Connect over SSH, add your key as one line in the Workspace settings file (for example OPENROUTER_API_KEY=your-key-here), then restart it:',
+            'commands' => ['cd /opt/developerjet/hermes-workspace && nano .env', 'docker compose up -d'],
         ],
         'claude_code' => [
             'intro' => 'Connect over SSH, then sign in with your Claude account or use your Anthropic API key:',
@@ -53,8 +58,8 @@ return [
             'commands' => [],
         ],
         'bundle' => [
-            'intro' => 'Connect over SSH and save your key for the Hermes agent; for n8n add keys under Credentials in the n8n editor:',
-            'commands' => ['hermes config set OPENROUTER_API_KEY your-key-here', 'hermes model'],
+            'intro' => 'Connect over SSH. Hermes CLI: save your key with the first command. Hermes Workspace: add the key as one line (for example OPENROUTER_API_KEY=your-key-here) in its settings file and restart. n8n: add keys under Credentials in the n8n editor.',
+            'commands' => ['hermes config set OPENROUTER_API_KEY your-key-here', 'cd /opt/developerjet/bundle && nano .env', 'docker compose up -d'],
         ],
     ],
 
@@ -82,7 +87,8 @@ return [
         'install_hermes_runtime_once' => ['label' => 'Install the shared Hermes runtime', 'command' => null],
         'install_hermes_workspace' => ['label' => 'Install Hermes Workspace', 'command' => null],
         'install_n8n' => ['label' => 'Install n8n (Docker) with automatic HTTPS', 'command' => '@n8n/install', 'needs_domain' => true],
-        'install_openclaw' => ['label' => 'Install OpenClaw', 'command' => null],
+        'install_openclaw' => ['label' => 'Install OpenClaw (official installer)', 'command' => null],
+        'install_bundle' => ['label' => 'Install n8n + Hermes Workspace (Docker) with automatic HTTPS', 'command' => null, 'needs_domain' => true],
         'install_claude_code' => ['label' => 'Install Claude Code CLI (official installer)', 'command' => '@claude_code/install'],
         'create_isolated_user' => ['label' => 'Create an isolated service user', 'command' => null],
         'configure_persistence' => ['label' => 'Configure persistent storage', 'command' => null],
@@ -113,6 +119,16 @@ return [
         'stop_app' => ['label' => 'Stop app', 'command' => null, 'customer' => false],
         'start_app' => ['label' => 'Start app', 'command' => null, 'customer' => false],
         'wipe_app' => ['label' => 'Delete app and all its data', 'command' => null, 'customer' => false],
+        'approve_device' => ['label' => 'Approve my browser (OpenClaw pairing)', 'command' => null, 'customer' => true],
+    ],
+
+    /*
+     | Installers written from the official docs but not yet run on a real test VPS. Deploy (and its button) stays
+     | blocked until the owner runs one test install and ticks the setting under Admin → Settings → Provisioning & gating.
+     */
+    'gates' => [
+        'openclaw_spec' => ['setting' => 'openclaw.spec_approved', 'name' => 'OpenClaw'],
+        'workspace_spec' => ['setting' => 'hermes_workspace.spec_approved', 'name' => 'Hermes Workspace / AI Complete Bundle'],
     ],
 
     'recipes' => [
@@ -121,17 +137,33 @@ return [
             'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_hermes_cli', 'health_check', 'record_state'],
             'commands' => ['health_check' => '@hermes_cli/health'],
             'actions' => ['wipe_app' => '@hermes_cli/wipe']],
-        'hermes_workspace' => ['version' => '1.1.0', 'label' => 'Hermes Workspace', 'needs_domain' => true, 'access_model' => 'unmanaged',
-            'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_docker', 'install_hermes_workspace', 'configure_auth', 'configure_domain', 'configure_https', 'configure_monitoring', 'health_check', 'record_state']],
+        // v2.0.0 (2026-12-04, written from the hermes-workspace docker-compose.yml; gated until a test VPS run): Hermes
+        // Agent + Hermes Workspace containers behind Caddy, Workspace password generated on the server.
+        'hermes_workspace' => ['version' => '2.0.0', 'label' => 'Hermes Workspace', 'needs_domain' => true, 'gated' => 'workspace_spec', 'access_model' => 'unmanaged',
+            'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_docker', 'open_web_ports', 'install_hermes_workspace', 'health_check', 'record_state'],
+            'commands' => ['install_hermes_workspace' => '@hermes_workspace/install', 'health_check' => '@hermes_workspace/health'],
+            'actions' => ['restart_app' => '@hermes_workspace/restart', 'reset_login' => '@hermes_workspace/reset_login', 'stop_app' => '@hermes_workspace/stop', 'start_app' => '@hermes_workspace/start', 'wipe_app' => '@hermes_workspace/wipe'],
+            'app_secret' => ['script' => '@hermes_workspace/secret', 'label' => 'Hermes Workspace password', 'button' => 'Show password']],
         // v2.0.0 tested end-to-end on Ubuntu 24.04 (2026-11-25): Docker + n8n + Caddy (Let's Encrypt), data in a Docker volume.
         'n8n' => ['version' => '2.0.0', 'label' => 'n8n', 'needs_domain' => true, 'access_model' => 'unmanaged',
             'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_docker', 'open_web_ports', 'install_n8n', 'health_check', 'record_state'],
             'commands' => ['health_check' => '@n8n/health'],
             'actions' => ['restart_app' => '@n8n/restart', 'reset_login' => '@n8n/reset_login', 'stop_app' => '@n8n/stop', 'start_app' => '@n8n/start', 'wipe_app' => '@n8n/wipe']],
-        'bundle' => ['version' => '1.1.0', 'label' => 'AI Complete Bundle', 'needs_domain' => true, 'access_model' => 'unmanaged',
-            'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_docker', 'install_hermes_runtime_once', 'install_hermes_workspace', 'install_n8n', 'configure_network_isolation', 'configure_auth', 'configure_domain', 'configure_https', 'configure_monitoring', 'health_check', 'record_state']],
-        'openclaw' => ['version' => '0.2.0', 'label' => 'OpenClaw', 'needs_domain' => true, 'gated' => 'openclaw_spec', 'access_model' => 'unmanaged',
-            'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'create_isolated_user', 'install_openclaw', 'configure_gateway_auth', 'configure_domain', 'configure_https', 'configure_monitoring', 'health_check', 'record_state']],
+        // v2.0.0 (2026-12-04; gated until a test VPS run): Hermes CLI on the server + one Docker stack with n8n on the
+        // main address and Hermes Workspace on a second address (`second_domain`), both behind one Caddy container.
+        'bundle' => ['version' => '2.0.0', 'label' => 'AI Complete Bundle', 'needs_domain' => true, 'gated' => 'workspace_spec', 'access_model' => 'unmanaged',
+            'second_domain' => ['key' => 'workspace_domain', 'label' => 'Hermes Workspace address', 'main_label' => 'n8n address', 'example' => 'ws-client1.developerjet.com'],
+            'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_docker', 'open_web_ports', 'install_hermes_cli', 'install_bundle', 'health_check', 'record_state'],
+            'commands' => ['install_bundle' => '@bundle/install', 'health_check' => '@bundle/health'],
+            'actions' => ['restart_app' => '@bundle/restart', 'reset_login' => '@bundle/reset_login', 'stop_app' => '@bundle/stop', 'start_app' => '@bundle/start', 'wipe_app' => '@bundle/wipe'],
+            'app_secret' => ['script' => '@bundle/secret', 'label' => 'Hermes Workspace password', 'button' => 'Show password']],
+        // v1.0.0 (2026-12-04, written from docs.openclaw.ai; gated until a test VPS run): official installer, Gateway as
+        // the unprivileged "openclaw" user (systemd), loopback + token login, Caddy HTTPS in front of the Control UI.
+        'openclaw' => ['version' => '1.0.0', 'label' => 'OpenClaw', 'needs_domain' => true, 'gated' => 'openclaw_spec', 'access_model' => 'unmanaged',
+            'steps' => ['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'create_isolated_user', 'install_openclaw', 'configure_gateway_auth', 'open_web_ports', 'configure_https', 'health_check', 'record_state'],
+            'commands' => ['create_isolated_user' => '@openclaw/user', 'install_openclaw' => '@openclaw/install', 'configure_gateway_auth' => '@openclaw/gateway', 'configure_https' => '@openclaw/https', 'health_check' => '@openclaw/health'],
+            'actions' => ['restart_app' => '@openclaw/restart', 'reset_login' => '@openclaw/reset_login', 'stop_app' => '@openclaw/stop', 'start_app' => '@openclaw/start', 'wipe_app' => '@openclaw/wipe', 'approve_device' => '@openclaw/approve_device'],
+            'app_secret' => ['script' => '@openclaw/secret', 'label' => 'OpenClaw login token', 'button' => 'Show login token']],
         // The customer supplies an eligible Claude subscription/API credential. Access is never resold implicitly.
         // v1.0.0 tested on Ubuntu 24.04 (2026-11-25): Claude Code 2.1.332 via Anthropic's official installer.
         'claude_code' => ['version' => '1.0.0', 'label' => 'Claude Code', 'needs_domain' => false, 'access_model' => 'unmanaged', 'customer_credentials' => 'claude',

@@ -35,7 +35,8 @@
             $delivered = in_array($service->status, ['active', 'suspended'], true);
             $serverActions = $delivered ? app(\App\Services\Provisioning\ServerActions::class)->available($service) : [];
             $lastDeployment = \App\Models\Deployment::where('service_id', $service->id)->latest('id')->first();
-            $step = $delivered ? 3 : ($srv && (! $askAddress || $service->appDomain()) ? 2 : 1);
+            $second = $service->needsDomain() ? app(\App\Services\Provisioning\RecipeRegistry::class)->secondDomain($service->kind) : null;
+            $step = $delivered ? 3 : ($srv && (! $askAddress || $service->appDomain()) && (! $second || $service->secondDomain()) ? 2 : 1);
         @endphp
         @if ($service->kind === 'ai_access')
             @include('admin.orders._ai_access')
@@ -59,12 +60,15 @@
             <dl class="admin-setup-facts">
                 <div><dt>Server</dt><dd>@if ($srv)<strong>{{ $srv->ip_address }}</strong> <small class="muted">{{ $srv->ssh_user.'@'.$srv->ip_address.':'.$srv->ssh_port }} · {{ $srv->getRawOriginal('ssh_credential') ? 'password saved' : 'no password saved' }}</small>@else<span class="badge badge-warn">Not added yet</span>@endif</dd></div>
                 @if ($service->needsDomain())
-                    <div><dt>App address</dt><dd>
+                    <div><dt>{{ $second['main_label'] ?? 'App address' }}</dt><dd>
                         @if ($service->appDomain())<strong>{{ $service->appDomain() }}</strong>
                             @if ($service->custom_domain && $service->domain_verified)<span class="badge badge-good">Customer domain · verified</span>@endif
                         @elseif ($service->custom_domain)Customer domain <strong>{{ $service->custom_domain }}</strong> <span class="badge badge-warn">waiting for customer DNS check</span>
                         @else<span class="badge badge-warn">Not set yet</span>@endif
                     </dd></div>
+                    @if ($second)
+                        <div><dt>{{ $second['label'] }}</dt><dd>@if ($service->secondDomain())<strong>{{ $service->secondDomain() }}</strong>@else<span class="badge badge-warn">Not set yet</span>@endif</dd></div>
+                    @endif
                 @endif
                 @if ($delivered && $service->url)<div><dt>Live at</dt><dd><a class="admin-strong-link" href="{{ $service->url }}" target="_blank" rel="noopener">{{ $service->url }}</a></dd></div>@endif
             </dl>
@@ -97,9 +101,15 @@
                         </label>
                         <label data-new-vps>SSH port <input type="number" name="ssh_port" value="{{ old('ssh_port', $srv?->ssh_port ?? 22) }}" min="1" max="65535"></label>
                         @if ($askAddress)
-                            <label class="span-2">App address (subdomain)
+                            <label class="span-2">{{ $second ? $second['main_label'].' (subdomain)' : 'App address (subdomain)' }}
                                 <input name="assigned_domain" value="{{ old('assigned_domain', $service->config['assigned_domain'] ?? $service->custom_domain) }}" placeholder="client1.developerjet.com" maxlength="190" required>
                                 <small class="muted">The app will open on this address. Add a DNS A record for it pointing to the VPS IP.</small>
+                            </label>
+                        @endif
+                        @if ($second)
+                            <label class="span-2">{{ $second['label'] }} (subdomain)
+                                <input name="{{ $second['key'] }}" value="{{ old($second['key'], $service->config[$second['key']] ?? '') }}" placeholder="{{ $second['example'] ?? 'app2.developerjet.com' }}" maxlength="190" required>
+                                <small class="muted">This product serves two apps, so it needs a second address. Add a DNS A record for it pointing to the same VPS IP.</small>
                             </label>
                         @endif
                         @unless ($profile)
@@ -120,7 +130,10 @@
                         $registry = app(\App\Services\Provisioning\RecipeRegistry::class);
                         $liveOn = config('provisioning.live_enabled') && config('provisioning.worker') === 'ssh';
                         $missingStep = collect($registry->steps($service->kind))->first(fn ($s) => ! $registry->approved($s, $service->kind));
-                        $autoReady = $liveOn && $missingStep === null;
+                        // A product the owner has not approved yet (its installer has not passed on a test VPS) cannot be
+                        // deployed, so the manual "mark delivered" path stays available.
+                        $gateClosed = ! $registry->gateOpen($service->kind);
+                        $autoReady = $liveOn && $missingStep === null && ! $gateClosed;
                     @endphp
                     @if ($lastDeployment)
                         <p class="dj-run-status dj-run-{{ $inFlight ? 'running' : ($lastDeployment->status === 'failed' ? 'failed' : 'ok') }}">
@@ -145,6 +158,8 @@
                     </div>
                     @if (! $liveOn)
                         <p class="admin-setup-note">Automatic install is not switched on yet. Deploy opens the install terminal and runs a <strong>test run</strong> (nothing is installed). Install over SSH yourself, then press "mark delivered".</p>
+                    @elseif ($gateClosed && $missingStep === null)
+                        <p class="admin-setup-note">The {{ $registry->gate($service->kind)['name'] }} installer is ready but not approved yet. Test it once on your test VPS, then tick it under <strong>Settings → Provisioning &amp; gating</strong>. Until then Deploy is blocked: install over SSH and press "mark delivered".</p>
                     @elseif (! $autoReady)
                         <p class="admin-setup-note">Automatic install for <strong>{{ $registry->recipe($service->kind)['label'] ?? $service->kind }}</strong> is not ready yet (step "{{ $registry->label($missingStep) }}" has no approved installer), so Deploy will stop there. Until it is added, install it over SSH and press "mark delivered".</p>
                     @endif

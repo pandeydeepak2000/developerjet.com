@@ -119,7 +119,7 @@ Ye DeveloperJet ka sabse zaroori kaam hai. Ek nazar mein:
 | Username | Aam taur par `root`, pehle se bhara hai |
 | Root password | Supplier ki email wala password. Ye **encrypted save** hota hai aur dobara kabhi nahi dikhta. SSH key bhi chalegi |
 | SSH port | Aam taur par `22` |
-| App address (subdomain) | Sirf n8n/Workspace/OpenClaw/Bundle ke liye, jaise `client1.developerjet.com`. Har service ka alag hona chahiye |
+| App address (subdomain) | Sirf n8n/Workspace/OpenClaw/Bundle ke liye, jaise `client1.developerjet.com`. Har service ka alag hona chahiye. **AI Complete Bundle** mein do address maange jaate hain: **n8n address** aur **Hermes Workspace address** (jaise `n8n-client1.developerjet.com` aur `ws-client1.developerjet.com`). Dono ka DNS A record usi VPS IP par hona chahiye |
 | vCPU / RAM / Disk | Sirf tab maanga jaata hai jab plan mein size likha na ho. Warna plan se apne aap aata hai |
 
 **Rules:**
@@ -140,7 +140,15 @@ Ye DeveloperJet ka sabse zaroori kaam hai. Ek nazar mein:
 
 > **Automatic install ON/OFF:** aapke live server par `PROVISIONING_LIVE_ENABLED=true` hai, isliye Deploy asli install karta hai. Agar ye OFF ho, to Deploy sirf **test run** karta hai ("Nothing was installed") aur page par "I installed it myself — mark delivered" button aata hai.
 >
-> Hermes Workspace, OpenClaw aur AI Complete Bundle ke installer abhi bane nahi hain. In par Deploy un steps par ruk jaata hai, aur abhi "mark delivered" wala manual tareeka hi hai.
+> **Hermes Workspace, OpenClaw aur AI Complete Bundle** ke installer ab bane hue hain (2026-12-04, official docs se), lekin abhi kisi asli VPS par test nahi hue. Isliye ye **gated** hain: jab tak aap Settings → Provisioning & gating mein unka checkbox tick nahi karte, Deploy block rehta hai aur "mark delivered" wala manual tareeka dikhta hai.
+>
+> **Pehli baar approve kaise karein:** ek test order banao, test VPS (Ubuntu 22.04/24.04, saaf) ka IP + root password daalo, address(es) ka DNS A record VPS par karo, Settings mein checkbox tick karo, phir Deploy. Terminal mein har step hara (✓) aaye aur address browser mein khul jaaye, tabhi asli orders ke liye chalu rakho. Kuch fail ho to checkbox hata do aur terminal ka output bhejo.
+>
+> | Product | Deploy ke baad client ko kya milta hai |
+> |---|---|
+> | OpenClaw | `https://address` par OpenClaw Control UI. Panel mein **Show login token** (Gateway secret mein paste) aur **Approve my browser** (naye browser ki pairing) |
+> | Hermes Workspace | `https://address` par Workspace. Panel mein **Show password** |
+> | AI Complete Bundle | n8n (pehla address), Hermes Workspace (doosra address, **Show password**) aur server par Hermes CLI |
 
 ### Step 3: Delivered (server ke buttons)
 
@@ -152,7 +160,8 @@ Service Active hone ke baad ye buttons milte hain (product ke hisaab se):
 |---|---|---|
 | Reboot server | Poora VPS restart, 1–2 minute | Haan |
 | Restart app | Sirf app (jaise n8n) restart | Haan |
-| Reset app login | n8n ka password bhool gaya ho to owner account dobara banana. Workflows bache rehte hain | Haan |
+| Reset app login | n8n: owner account dobara banana (workflows bache rehte hain). OpenClaw: naya login token. Workspace: naya password. Bundle: dono | Haan |
+| Approve my browser | Sirf OpenClaw: token daalne ke baad jo browser pairing maang raha hai, use approve karna | Haan |
 | **Suspend** | App band karta hai, data bacha rehta hai. Payment na aaye tab | Nahi (sirf admin) |
 | **Unsuspend** | App wapas chalu | Nahi |
 | **Reinstall fresh (delete everything)** | App aur uska saara data delete karke naya install. OS ko nahi chhoota | Haan, `REINSTALL` type karke |
@@ -382,7 +391,7 @@ AI plans mein server nahi hota. Order page par 3 step dikhte hain:
 - Note likho, client se aur jaankari maango (email jaata hai).
 - Lead ko client account se jodo, ya **project** banao. Isse order ya invoice nahi banta.
 
-**Quote requests:** customer ki "requirement" request. **Send quote** se proposal bhejo. Paisa nahi kat-ta.
+**Quote requests:** customer ki "requirement" request (WordPress, Laravel, Web, SEO, Website Maintenance). Form mein client ka **phone number** zaroori hai. Har nayi request ki poori details **email** se Settings → Sales ke "Sales/Support notification email" (jaise `support@developerjet.com`) par aati hai; email ka Reply-To client ka email hota hai, to seedha Reply karke baat kar sakte ho. Telegram alert bhi aata hai. **Send quote** se proposal bhejo. Paisa nahi kat-ta.
 
 **Projects:** custom kaam ki tracking.
 - Status, due date, tasks (todo/doing/done), milestones.
@@ -413,6 +422,7 @@ Delivery ke baad client ke dashboard mein uska VPS panel hota hai. Ye admin pane
 | **Overview** | Online/offline, live CPU, RAM, disk, network, uptime (har minute), server details, getting started |
 | **Login & SSH** | IP, `root`, password (Show/Copy), SSH aur PuTTY ka tareeka. **Apna root password badalna** ya strong password banwana |
 | **Manage** | Reboot, Restart app, Reset app login, Upgrade request, Domain, **Reinstall fresh** (`REINSTALL` type karke) |
+| **Sign in box** (OpenClaw/Workspace/Bundle) | **Show login token** ya **Show password**: server se usi waqt padha jaata hai, DeveloperJet mein save ya log nahi hota. OpenClaw mein **Approve my browser** bhi |
 | **Billing** | Plan, renewal date, invoices |
 
 - Client root password **panel se** badle to panel chalta rehta hai.
@@ -438,7 +448,7 @@ Apne aap chalne wale kaam (renewal, reminder, reconcile, SLA check) ke liye serv
 |---|---|
 | n8n, Hermes CLI, Claude Code, Docker VPS ka auto install | **Chalu** (test VPS par check kiya hua) |
 | Node.js Hosting ka auto install | Chalu, lekin abhi sirf ek saaf Ubuntu container mein check hua hai. Pehla asli order dhyan se dekhna |
-| Hermes Workspace, OpenClaw, AI Complete Bundle installer | Abhi nahi. Deploy uss step par ruk jaata hai |
+| Hermes Workspace, OpenClaw, AI Complete Bundle installer | Bana hua hai, lekin **gated**: test VPS par ek baar chala kar Settings mein tick karna hai (upar Step 2 dekho) |
 | Apna dedicated server (Proxmox) se VPS apne aap banana | Baad mein, dedicated server aane par |
 | VPS power off/on aur browser console | Proxmox ke saath aayega |
 | Supplier API (DesiVPS, Contabo) se suspend/renew | Koi API verify nahi hai. Abhi staff manually karta hai |

@@ -59,6 +59,7 @@ class SshWorker implements ProvisioningWorker
 
         $done = $deployment->completed_steps ?? [];
         $domain = $service->appDomain(); // verified customer domain, else the staff-assigned subdomain
+        $secondDomain = $service->secondDomain(); // e.g. the Hermes Workspace address of the AI Complete Bundle
 
         try {
             foreach ($steps as $step) {
@@ -72,6 +73,9 @@ class SshWorker implements ProvisioningWorker
                 }
                 if (($meta['needs_domain'] ?? false) && $domain === null) {
                     return $fail($step, 'Stopped: this app needs its web address (subdomain). Set it in step 1 and deploy again.', 'The app address is not set yet.');
+                }
+                if (($meta['needs_domain'] ?? false) && ($second = $this->recipes->secondDomain($kind)) && $secondDomain === null) {
+                    return $fail($step, 'Stopped: this product also needs its '.$second['label'].'. Set it in step 1 and deploy again.', 'The second app address is not set yet.');
                 }
                 if (! $this->recipes->approved($step, $kind)) {
                     return $fail($step, 'Stopped: "'.$label.'" has no approved install command yet for this product.', 'This setup step has not been approved for automation yet.');
@@ -95,7 +99,7 @@ class SshWorker implements ProvisioningWorker
                     }
                 };
 
-                $result = $this->transport->exec($this->recipes->render($step, $domain, $kind), $onOutput);
+                $result = $this->transport->exec($this->recipes->render($step, $domain, $kind, $secondDomain), $onOutput);
                 if (($rest = self::clean($buffer)) !== '') {
                     $emit($step, 'out', $rest);
                 }

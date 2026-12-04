@@ -12,7 +12,7 @@ Anyone who prefers a graphical workspace to a terminal. No server skills are nee
 ## What is included
 
 - A VPS assigned to your order, sized by your plan.
-- Hermes installed with Docker and the Workspace configured.
+- Hermes installed with Docker and the Workspace configured, protected by a password only you can see.
 - Domain verification for a domain you already own (DNS TXT record).
 - Your root login, live usage and a Reboot button in the service panel.
 
@@ -22,8 +22,9 @@ Anyone who prefers a graphical workspace to a terminal. No server skills are nee
 
 1. Order a Hermes Workspace plan and wait for the service to become **Active**.
 2. Open **Dashboard → My services → your Workspace service**.
-3. Add your AI key: connect over SSH with the login from **Login & SSH** and run the commands under **Add your AI API key** on the Overview. See [API provider configuration](/docs/api-provider-configuration).
-4. Press **Open** at the top of the service panel to open the Workspace in a modern browser.
+3. Press **Open** at the top of the service panel to open the Workspace in a modern browser.
+4. Press **Show password** in the panel and paste it into the Workspace login screen.
+5. Add your AI key: connect over SSH with the login from **Login & SSH** and run the commands under **Add your AI API key** on the Overview (add one line such as `OPENROUTER_API_KEY=...` to the Workspace settings file, then restart). See [API provider configuration](/docs/api-provider-configuration).
 
 ## Using your own domain
 
@@ -45,4 +46,5 @@ The full walkthrough, with a diagram of the records, is in [Custom domain setup]
 
 - **There is no Open button yet.** Setup is still in progress — see [How orders are delivered](/docs/how-orders-are-delivered).
 - **The browser shows a certificate warning on my domain.** HTTPS for a custom domain is configured after verification. Use the default address until our team confirms the domain is live.
-- **Replies fail or say no provider is set.** Run the key commands again over SSH, then `hermes gateway restart`.
+- **Replies fail or say no provider is set.** Check the key line in the settings file, then run `docker compose up -d` in `/opt/developerjet/hermes-workspace` (AI Complete Bundle: `/opt/developerjet/bundle`).
+- **I forgot the Workspace password.** Press **Show password** again, or make a new one in the **Manage** tab.

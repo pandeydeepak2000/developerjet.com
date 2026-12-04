@@ -90,6 +90,17 @@ class Service extends Model
         return ($this->config['assigned_domain'] ?? null) ?: null;
     }
 
+    /**
+     * The second web address of products that serve two apps (AI Complete Bundle: Hermes Workspace next to n8n),
+     * set by staff. Null when the product has none or it is not set yet.
+     */
+    public function secondDomain(): ?string
+    {
+        $key = config('provisioning.recipes.'.$this->kind.'.second_domain.key');
+
+        return $key ? (($this->config[$key] ?? null) ?: null) : null;
+    }
+
     /** Hermes services are "configuration incomplete" until an AI provider and key are supplied. */
     public function aiConfigured(): bool
     {

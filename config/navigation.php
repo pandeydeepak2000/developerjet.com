@@ -51,7 +51,7 @@ return [
                 ['Laravel Development', 'services.show', 'laravel-development', 'Custom applications and dashboards', 'code', null],
                 ['Web Development', 'services.show', 'web-development', 'Landing pages to custom builds', 'browser', null],
                 ['SEO Services', 'services.show', 'seo', 'Audits, tasks and monthly reports', 'search', null],
-                ['Website Maintenance', 'digital-services', null, 'Ongoing website care, on request', 'wrench', 'maintenance'],
+                ['Website Maintenance', 'services.show', 'website-maintenance', 'Updates, checks and small changes', 'wrench', null],
                 ['Business Automation', 'business-automation', null, 'Custom workflows for your business', 'workflow', null],
             ],
         ],

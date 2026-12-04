@@ -7,6 +7,9 @@
 @section('dash')
     <form class="panel form-grid" method="POST" action="{{ route('services.request.store', $plan) }}" enctype="multipart/form-data" data-loading-form>
         @csrf
+        @if ($form['phone'] ?? false)
+            <div class="span-2">@include('partials.phone-field', ['idPrefix' => 'request', 'value' => $phone ?? null])</div>
+        @endif
         @foreach ($form['fields'] as $f)
             @php [$name, $label, $type, , $options] = array_pad($f, 5, null); @endphp
             <label class="{{ $type === 'textarea' ? 'span-2' : '' }}">{{ $label }}

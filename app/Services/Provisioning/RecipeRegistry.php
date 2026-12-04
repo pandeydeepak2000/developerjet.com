@@ -2,12 +2,13 @@
 
 namespace App\Services\Provisioning;
 
+use App\Support\Setting;
 use InvalidArgumentException;
 
 /**
  * Read-only access to versioned deployment recipes and their fixed command catalogue.
- * Customer-controlled text can never reach a command: templates are fixed and the only placeholder ({domain}) is
- * validated and shell-escaped here.
+ * Customer-controlled text can never reach a command: templates are fixed and the only placeholders ({domain}, and
+ * a recipe's second address such as {workspace_domain}) are validated and shell-escaped here.
  */
 class RecipeRegistry
 {
@@ -49,6 +50,36 @@ class RecipeRegistry
     public function approved(string $id, ?string $kind = null): bool
     {
         return $this->command($id, $kind) !== null;
+    }
+
+    /**
+     * Owner approval gate for a recipe whose installer has not run on a test VPS yet (config provisioning.gates).
+     *
+     * @return array{setting: string, name: string}|null null = not gated
+     */
+    public function gate(string $kind): ?array
+    {
+        $key = $this->recipe($kind)['gated'] ?? null;
+
+        return $key ? (config('provisioning.gates.'.$key) ?? ['setting' => $key.'.approved', 'name' => $kind]) : null;
+    }
+
+    /** True when the recipe is not gated, or the owner has ticked its approval setting. */
+    public function gateOpen(string $kind): bool
+    {
+        $gate = $this->gate($kind);
+
+        return $gate === null || Setting::bool($gate['setting']);
+    }
+
+    /**
+     * A second web address some products need (AI Complete Bundle: Hermes Workspace next to n8n).
+     *
+     * @return array{key: string, label: string, main_label?: string, example?: string}|null
+     */
+    public function secondDomain(string $kind): ?array
+    {
+        return $this->recipe($kind)['second_domain'] ?? null;
     }
 
     /** Recipe-level problems (unknown steps, bad versions, duplicates). Empty = valid. */
@@ -95,8 +126,8 @@ class RecipeRegistry
         return "'".str_replace("'", "'\''", $value)."'";
     }
 
-    /** Fixed command with the only allowed placeholder substituted by a validated, quoted domain. */
-    public function render(string $id, ?string $domain, ?string $kind = null): string
+    /** Fixed command with the allowed placeholders substituted by validated, quoted domains. */
+    public function render(string $id, ?string $domain, ?string $kind = null, ?string $secondDomain = null): string
     {
         $template = $this->command($id, $kind);
         if ($template === null) {
@@ -110,6 +141,13 @@ class RecipeRegistry
                 throw new InvalidArgumentException('A verified domain is required.');
             }
             $template = str_replace('{domain}', self::posixQuote(strtolower($domain)), $template);
+        }
+        $second = $kind ? $this->secondDomain($kind) : null;
+        if ($second && str_contains($template, '{'.$second['key'].'}')) {
+            if ($secondDomain === null || ! preg_match(self::DOMAIN_REGEX, $secondDomain)) {
+                throw new InvalidArgumentException('The '.$second['label'].' is required.');
+            }
+            $template = str_replace('{'.$second['key'].'}', self::posixQuote(strtolower($secondDomain)), $template);
         }
 
         return $template;

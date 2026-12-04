@@ -3,10 +3,14 @@
 /*
  | Requirement forms per service kind. Each field: [name, label, type, rules, options?].
  | Types: text, textarea, select, checkbox, date. Files are handled separately (private disk, allow-listed types).
+ | 'phone' => true adds a required phone number (dialling code + national number, stored as E.164 in the request's
+ | requirements under "phone") and emails the full requirement to the sales mailbox (setting sales.notify_email,
+ | Reply-To the client). Never ask for passwords or API keys in these forms.
  */
 return [
     'wordpress' => [
         'title' => 'WordPress website requirements',
+        'phone' => true,
         'fields' => [
             ['business_type', 'Business type', 'text', 'required|string|max:120'],
             ['website_purpose', 'Website purpose', 'textarea', 'required|string|max:2000'],
@@ -22,6 +26,7 @@ return [
     ],
     'laravel' => [
         'title' => 'Laravel development requirements',
+        'phone' => true,
         'fields' => [
             ['summary', 'Project summary', 'textarea', 'required|string|max:3000'],
             ['custom_features', 'Custom features', 'textarea', 'required|string|max:3000'],
@@ -37,6 +42,7 @@ return [
     ],
     'web' => [
         'title' => 'Web development requirements',
+        'phone' => true,
         'fields' => [
             ['business_type', 'Business type', 'text', 'required|string|max:120'],
             ['scope', 'What do you need built?', 'textarea', 'required|string|max:3000'],
@@ -67,6 +73,7 @@ return [
     ],
     'seo' => [
         'title' => 'SEO onboarding',
+        'phone' => true,
         'fields' => [
             ['website_url', 'Website URL', 'text', 'required|url|max:200'],
             ['business_type', 'Business type', 'text', 'required|string|max:120'],
@@ -74,6 +81,19 @@ return [
             ['target_keywords', 'Keywords you care about (one per line)', 'textarea', 'nullable|string|max:2000'],
             ['competitors', 'Competitor websites', 'textarea', 'nullable|string|max:1500'],
             ['analytics_access', 'Do you have Google Analytics / Search Console?', 'select', 'required|in:both,analytics,search_console,none', ['both' => 'Both', 'analytics' => 'Analytics only', 'search_console' => 'Search Console only', 'none' => 'Neither']],
+            ['notes', 'Anything else we should know', 'textarea', 'nullable|string|max:1500'],
+        ],
+    ],
+    'maintenance' => [
+        'title' => 'Website maintenance requirements',
+        'phone' => true,
+        'fields' => [
+            ['website_url', 'Website URL', 'text', 'required|url|max:200'],
+            ['platform', 'What is the website built with?', 'select', 'required|in:wordpress,woocommerce,laravel,html,other,not_sure', ['wordpress' => 'WordPress', 'woocommerce' => 'WordPress + WooCommerce store', 'laravel' => 'Laravel / PHP application', 'html' => 'HTML / static website', 'other' => 'Something else', 'not_sure' => 'Not sure']],
+            ['work_needed', 'What do you need help with?', 'textarea', 'required|string|max:3000'],
+            ['current_issues', 'Any current problems (errors, slow pages, security warnings)?', 'textarea', 'nullable|string|max:2000'],
+            ['access_status', 'Hosting and admin access (please do not type passwords here)', 'select', 'required|in:have_all,admin_only,need_help', ['have_all' => 'I have hosting and website admin access', 'admin_only' => 'I have website admin access only', 'need_help' => 'I need help finding my access details']],
+            ['change_frequency', 'How often do you expect changes?', 'select', 'required|in:rarely,monthly,weekly,not_sure', ['rarely' => 'Rarely', 'monthly' => 'About once a month', 'weekly' => 'Most weeks', 'not_sure' => 'Not sure yet']],
             ['notes', 'Anything else we should know', 'textarea', 'nullable|string|max:1500'],
         ],
     ],

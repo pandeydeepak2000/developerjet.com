@@ -5,7 +5,7 @@
 
 @section('content')
     @php
-        $icons = ['wordpress' => 'globe', 'laravel-development' => 'code', 'web-development' => 'browser', 'seo' => 'search'];
+        $icons = ['wordpress' => 'globe', 'laravel-development' => 'code', 'web-development' => 'browser', 'seo' => 'search', 'website-maintenance' => 'wrench'];
         $steps = [
             ['chat', 'Request a quote', 'Tell us about your project using a short requirements form.'],
             ['book', 'Receive a scoped quote', 'We review your requirements and send a quote with scope and timeline.'],

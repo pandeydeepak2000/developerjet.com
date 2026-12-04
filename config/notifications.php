@@ -92,6 +92,8 @@ This is a test email from the DeveloperJet admin console. If you can read it, ou
         'automation_info_request' => ['We need a little more information — {reference}', "Hi {name},\n\nTo continue with your Business Automation request {reference}, our team would like to know:\n\n{message}\n\nPlease reply to this email or contact us: {support}\nPlease never send passwords or API keys.\n\nDetails: {url}"],
         // Staff-facing: sent to the Sales notification address (Admin → Settings → Sales).
         'staff_automation_new' => ['New Business Automation lead {reference} — {customer}', "New Business Automation request.\n\nRequest number: {reference}\nCustomer: {customer}\nCompany: {company}\nEmail: {email}\nPhone: {phone}\nBusiness type: {business_type}\n\nRequirements summary:\n{summary}\n\nOpen in the staff dashboard: {url}"],
+        // Digital-service requirement forms (config/service_forms.php with 'phone' => true). Reply-To is the client.
+        'staff_service_request' => ['New {service} request {number} — {customer}', "New {service} requirement received. Reply to this email to answer the client directly.\n\nRequest number: {number}\nService: {service}\nPlan: {plan}\n\nClient: {customer}\nEmail: {email}\nPhone: {phone}\n\nRequirements:\n{requirements}\n\nAttached files: {files}\n\nOpen in the staff dashboard: {url}"],
         'quote_ready' => ['Your quote {project} is ready', "Hi {name},\n\nWe have prepared a quote for your request. Review it here: {url}\n\nNothing is charged until you accept and pay a separate invoice."],
     ],
 ];

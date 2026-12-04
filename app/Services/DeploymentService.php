@@ -264,9 +264,12 @@ class DeploymentService
         if ($mode === 'live' && ($recipe['needs_domain'] ?? false) && $service->appDomain() === null) {
             return 'Set the app address (subdomain) in step 1 first — this app needs it for HTTPS.';
         }
-        $gate = $recipe['gated'] ?? null;
-        if ($gate === 'openclaw_spec' && ! Setting::bool('openclaw.spec_approved')) {
-            return 'The OpenClaw hosting specification has not been approved.';
+        $registry = app(RecipeRegistry::class);
+        if ($mode === 'live' && ($second = $registry->secondDomain($service->kind)) && $service->secondDomain() === null) {
+            return 'Set the '.$second['label'].' in step 1 first — this product serves two apps.';
+        }
+        if (! $registry->gateOpen($service->kind)) {
+            return 'The '.$registry->gate($service->kind)['name'].' installer has not been approved yet (Admin → Settings → Provisioning & gating).';
         }
         if ($mode === 'live' && (! config('provisioning.live_enabled') || ! $this->worker()->isLive())) {
             return 'Live provisioning is disabled. Run a dry run instead.';
@@ -443,7 +446,7 @@ class DeploymentService
                 Server::whereKey($service->server_id)->update(['status' => 'available', 'assigned_user_id' => null, 'assigned_order_id' => null, 'deployment_status' => 'none']);
             }
             $config = $service->config ?? [];
-            unset($config['assigned_domain'], $config['confirmed_resources']);
+            unset($config['assigned_domain'], $config['workspace_domain'], $config['confirmed_resources']);
             $service->update(['server_id' => null, 'status' => 'pending_provisioning', 'config' => $config]);
 
             $order = $service->order;

@@ -130,7 +130,7 @@ class PlanController extends Controller
             'tax_class' => ['required', Rule::in(array_keys(TaxService::CLASSES))],
             'visibility' => ['required', 'in:public,hidden'],
             'stock' => ['nullable', 'integer', 'min:0'],
-            'kind' => ['required', 'in:hosting,wordpress,laravel,web,seo,ai_access,automation'],
+            'kind' => ['required', 'in:hosting,wordpress,laravel,web,seo,maintenance,ai_access,automation'],
             'fulfilment' => ['required', 'in:provisioned,quote'],
             'price_status' => ['required', 'in:pending,illustrative,approved'],
             'addon_ids' => ['nullable', 'array'],

@@ -8,6 +8,7 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Services\DeploymentService;
 use App\Services\OrderException;
+use App\Services\Provisioning\RecipeRegistry;
 use App\Services\Provisioning\ServerActions;
 use App\Support\Audit;
 use App\Support\Setting;
@@ -109,6 +110,29 @@ class DeploymentController extends Controller
         $domain = isset($data['assigned_domain']) ? strtolower($data['assigned_domain']) : null;
         if ($domain && $this->domainTaken($service, $domain)) {
             return back()->withInput($request->except('ssh_password'))->withErrors(['assigned_domain' => 'This address is already used by another service.']);
+        }
+
+        // Products that serve two apps (AI Complete Bundle: n8n + Hermes Workspace) need a second address.
+        $second = $service->needsDomain() ? app(RecipeRegistry::class)->secondDomain($service->kind) : null;
+        if ($second) {
+            $key = $second['key'];
+            $extra = $request->validate([
+                $key => ['required', 'string', 'max:190', 'regex:'.RecipeRegistry::DOMAIN_REGEX],
+            ], [
+                $key.'.required' => 'Enter the '.$second['label'].', e.g. '.($second['example'] ?? 'app2.developerjet.com').'.',
+                $key.'.regex' => 'Enter a hostname like '.($second['example'] ?? 'app2.developerjet.com').' (no http:// or slashes).',
+            ]);
+            $secondValue = strtolower($extra[$key]);
+            if ($secondValue === ($domain ?? $service->appDomain())) {
+                return back()->withInput($request->except('ssh_password'))->withErrors([$key => 'Use a different address from the '.($second['main_label'] ?? 'app address').'.']);
+            }
+            if ($this->domainTaken($service, $secondValue)) {
+                return back()->withInput($request->except('ssh_password'))->withErrors([$key => 'This address is already used by another service.']);
+            }
+            if (($service->config[$key] ?? null) !== $secondValue) {
+                $service->forceFill(['config' => array_merge($service->config ?? [], [$key => $secondValue])])->save();
+                Audit::log('service.domain_assigned', $service, [$key => $secondValue]);
+            }
         }
 
         $port = (int) ($data['ssh_port'] ?? 22);
@@ -297,7 +321,7 @@ class DeploymentController extends Controller
     private function domainTaken(Service $service, string $domain): bool
     {
         return Service::where('id', '!=', $service->id)
-            ->where(fn ($q) => $q->where('config->assigned_domain', $domain)->orWhere(fn ($q) => $q->where('custom_domain', $domain)->where('domain_verified', true)))
+            ->where(fn ($q) => $q->where('config->assigned_domain', $domain)->orWhere('config->workspace_domain', $domain)->orWhere(fn ($q) => $q->where('custom_domain', $domain)->where('domain_verified', true)))
             ->exists();
     }
 

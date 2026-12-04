@@ -33,7 +33,7 @@ class ProfessionalServicesTest extends TestCase
         return $this->actingAs($user)->post('/services/wordpress-services-starter-site/request', ['req' => [
             'business_type' => 'Bakery', 'website_purpose' => 'Show menu', 'required_pages' => 'Home, Menu', 'domain_hosting_status' => 'need_both',
             'ecommerce' => 'no', 'content_ready' => 'partial',
-        ], 'files' => [UploadedFile::fake()->image('ref.png')]]);
+        ], 'phone_country' => '+91', 'phone' => '9876543210', 'files' => [UploadedFile::fake()->image('ref.png')]]);
     }
 
     public function test_service_pages_are_database_driven_with_three_plans_each_and_no_invented_prices(): void
@@ -196,7 +196,7 @@ class ProfessionalServicesTest extends TestCase
     public function test_seo_workspace_shows_only_recorded_data_and_published_reports(): void
     {
         $customer = $this->customer();
-        $this->actingAs($customer)->post('/services/seo-services-seo-basic/request', ['req' => ['website_url' => 'https://example.com', 'business_type' => 'Shop', 'analytics_access' => 'none']]);
+        $this->actingAs($customer)->post('/services/seo-services-seo-basic/request', ['req' => ['website_url' => 'https://example.com', 'business_type' => 'Shop', 'analytics_access' => 'none'], 'phone_country' => '+91', 'phone' => '9876543210']);
         $sr = ServiceRequest::firstOrFail();
         $this->actingAs($this->staff('admin'))->post(route('admin.requests.quote', $sr), ['quote' => 100]);
         $this->actingAs($customer)->post(route('dashboard.requests.accept', $sr));

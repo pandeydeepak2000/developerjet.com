@@ -229,12 +229,51 @@ class QuickServerSetupTest extends TestCase
         $this->get(route('admin.orders.show', $cli->order_id))->assertOk()
             ->assertSee('▶ Deploy')->assertDontSee('mark delivered')->assertDontSee('test run');
 
-        // Hermes Workspace has no approved installer yet: say so, and keep the manual fallback.
+        // Hermes Workspace: the installer is written but the owner has not approved it after a test VPS run yet:
+        // say so, and keep the manual fallback. Once approved, only Deploy is offered.
         $ws = $this->paidService('hermes-workspace-launch');
         $r = $this->actingAs($admin)->post(route('admin.services.setup', $ws), ['ip_address' => '203.0.113.91', 'ssh_password' => self::PASSWORD, 'assigned_domain' => 'ws9.developerjet.com']);
         $r->assertSessionHas('success');
         $this->get(route('admin.orders.show', $ws->order_id))->assertOk()
+            ->assertSee('installer is ready but not approved yet')->assertSee('mark delivered');
+
+        Setting::set('hermes_workspace.spec_approved', '1');
+        $this->get(route('admin.orders.show', $ws->order_id))->assertOk()
+            ->assertSee('▶ Deploy')->assertDontSee('mark delivered')->assertDontSee('not approved yet');
+
+        // A product with no script for one of its steps still says so (simulated by removing the script).
+        config(['provisioning.recipes.hermes_workspace.commands' => []]);
+        $this->get(route('admin.orders.show', $ws->order_id))->assertOk()
             ->assertSee('is not ready yet')->assertSee('mark delivered');
+    }
+
+    public function test_ai_complete_bundle_asks_for_the_n8n_and_workspace_addresses(): void
+    {
+        $service = $this->paidService('ai-complete-bundle');
+        $admin = $this->staff('admin');
+        $this->actingAs($admin)->get(route('admin.orders.show', $service->order_id))->assertOk()
+            ->assertSee('n8n address (subdomain)')->assertSee('Hermes Workspace address (subdomain)');
+
+        $base = ['ip_address' => '203.0.113.95', 'ssh_password' => self::PASSWORD, 'assigned_domain' => 'n8n-c1.developerjet.com', 'vcpu' => 10, 'ram_gb' => 24, 'disk_gb' => 300];
+        $this->post(route('admin.services.setup', $service), $base)->assertSessionHasErrors('workspace_domain');
+        $this->post(route('admin.services.setup', $service), $base + ['workspace_domain' => 'bad domain; id'])->assertSessionHasErrors('workspace_domain');
+        $this->post(route('admin.services.setup', $service), $base + ['workspace_domain' => 'n8n-c1.developerjet.com'])->assertSessionHasErrors('workspace_domain');
+        $this->post(route('admin.services.setup', $service), $base + ['workspace_domain' => 'WS-C1.developerjet.com'])->assertSessionHas('success');
+
+        $service->refresh();
+        $this->assertSame('n8n-c1.developerjet.com', $service->appDomain());
+        $this->assertSame('ws-c1.developerjet.com', $service->secondDomain());
+        $this->get(route('admin.orders.show', $service->order_id))->assertOk()->assertSee('ws-c1.developerjet.com')->assertSee('▶ Deploy');
+
+        // Another order cannot reuse either address.
+        $other = $this->paidService('n8n-launch');
+        Setting::set('n8n.resale_verified', '1');
+        $this->actingAs($admin)->post(route('admin.services.setup', $other), ['ip_address' => '203.0.113.96', 'ssh_password' => self::PASSWORD, 'assigned_domain' => 'ws-c1.developerjet.com', 'vcpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40])
+            ->assertSessionHasErrors('assigned_domain');
+
+        // Start over clears both addresses.
+        $this->actingAs($admin)->post(route('admin.services.reset', $service))->assertSessionHas('success');
+        $this->assertNull($service->fresh()->secondDomain());
     }
 
     public function test_mark_delivered_hands_the_server_to_the_customer_with_login_and_key_help(): void

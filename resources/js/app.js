@@ -698,6 +698,27 @@ document.querySelectorAll('[data-copy-from-secret]').forEach((btn) => btn.addEve
     if (input) copyWithFeedback(btn, input.value);
 }));
 
+// Service panel: "Show login token / password" reads the app login from the server on demand (never in the page HTML).
+document.querySelectorAll("[data-app-secret]").forEach((box) => {
+    const show = box.querySelector("[data-app-secret-show]");
+    const out = box.querySelector("[data-app-secret-box]");
+    const value = box.querySelector("[data-app-secret-value]");
+    const error = box.querySelector("[data-app-secret-error]");
+    const label = show.textContent;
+    show.addEventListener("click", async () => {
+        show.disabled = true; show.textContent = "Reading from your server…"; error.hidden = true;
+        try {
+            const res = await fetch(box.dataset.url, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "X-CSRF-TOKEN": box.dataset.csrf } });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.secret) throw new Error(data.message || (res.status === 429 ? "Too many tries. Wait a few minutes and try again." : "Could not read it from your server. Try again in a minute."));
+            value.textContent = data.secret; out.hidden = false; show.hidden = true;
+        } catch (e) {
+            error.textContent = e.message; error.hidden = false; show.textContent = label;
+        } finally { show.disabled = false; }
+    });
+    box.querySelector("[data-app-secret-copy]")?.addEventListener("click", (e) => copyWithFeedback(e.currentTarget, value.textContent));
+});
+
 // Admin toasts: close button, success messages hide themselves after a few seconds.
 document.querySelectorAll('[data-toast]').forEach((toast) => {
     const close = () => { toast.classList.add('is-leaving'); setTimeout(() => toast.remove(), 300); };

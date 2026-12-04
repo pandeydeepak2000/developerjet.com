@@ -148,7 +148,13 @@ class InfrastructureTest extends TestCase
         $this->assertFalse($registry->approved('install_hermes_workspace'));
         $this->assertTrue($registry->approved('health_check', 'n8n'));
         $this->assertTrue($registry->approved('health_check', 'hermes_cli'));
-        $this->assertFalse($registry->approved('health_check', 'hermes_workspace'));
+        // Written from the official docs (2026-12-04) but not run on a test VPS yet: wired per recipe, and the recipe
+        // is gated so Deploy stays blocked until the owner approves it in Settings.
+        foreach (['hermes_workspace' => 'workspace_spec', 'bundle' => 'workspace_spec', 'openclaw' => 'openclaw_spec'] as $kind => $gate) {
+            $this->assertSame($gate, config('provisioning.recipes.'.$kind.'.gated'), $kind);
+            $this->assertSame([], array_values(array_filter($registry->steps($kind), fn ($s) => ! $registry->approved($s, $kind))), $kind.' has an unapproved step');
+            $this->assertFalse($registry->gateOpen($kind), $kind);
+        }
 
         foreach (config('provisioning.recipes') as $kind => $recipe) {
             foreach ($recipe['steps'] as $step) {
@@ -236,15 +242,18 @@ class InfrastructureTest extends TestCase
         $t = new FakeTransport;
         [$service, $admin] = $this->liveSetup($t);
         $service->forceFill(['kind' => 'hermes_workspace', 'config' => array_merge($service->config ?? [], ['assigned_domain' => 'ws1.example.com'])])->save();
+        // Simulate a product whose own install step has no reviewed script yet.
+        config(['provisioning.recipes.hermes_workspace.commands' => []]);
+        Setting::set('hermes_workspace.spec_approved', '1');
 
         $deployment = $this->runDeploy($service->fresh(), $admin);
 
-        // Hermes Workspace: the shared steps are approved, its own install step is not yet → stops there, nothing guessed.
+        // The shared steps are approved, the product's own install step is not → stops there, nothing guessed.
         $this->assertSame('failed', $deployment->status);
         $this->assertSame('install_hermes_workspace', $deployment->failed_step);
-        $this->assertSame(['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_docker'], $deployment->completed_steps);
+        $this->assertSame(['check_ssh', 'check_os', 'check_arch', 'check_resources', 'security_baseline', 'install_dependencies', 'install_docker', 'open_web_ports'], $deployment->completed_steps);
         $this->assertSame(['echo ok', 'cat /etc/os-release', 'uname -m', 'df -Pk /'], array_slice($t->commands, 0, 4));
-        $this->assertCount(7, $t->commands); // 4 probes + 3 reviewed scripts, nothing else
+        $this->assertCount(8, $t->commands); // 4 probes + 4 reviewed scripts, nothing else
         $this->assertSame('pending_provisioning', $service->fresh()->status);
         $this->assertFalse($t->connected);
     }

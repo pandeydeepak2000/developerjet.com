@@ -1,10 +1,10 @@
 # Project status - DeveloperJet
 
-Last updated: 2026-12-03. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
+Last updated: 2026-12-04. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
 
 ## Current verified baseline
 
-- Full suite (2026-12-03, after matching plan names with AmbitionHost): 525 passed (5035 assertions).
+- Full suite (2026-12-04, after the OpenClaw / Workspace / Bundle installers and the digital-service request emails): 541 passed (5453 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -25,7 +25,7 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 | Subscriptions, renewals, cancellation | Built | `billing:run` daily; price snapshots; no proration engine by design; automatic expiry off |
 | Server setup on the order page | Live | Server dropdown or new VPS (IP + root password/key), app address, size checks, Reset setup |
 | Live install over SSH | Live | phpseclib, trust-on-first-use host key, streamed terminal, resume. Verified live: n8n (with HTTPS), Docker VPS, Hermes CLI, Claude Code. Node.js verified in a clean container only |
-| Hermes Workspace, OpenClaw, AI Complete Bundle install | Gated | No approved script; Deploy stops safely, staff use "mark delivered" |
+| Hermes Workspace, OpenClaw, AI Complete Bundle install | Gated | Scripts written 2026-12-04 from the official docs (`resources/provisioning/{openclaw,hermes_workspace,bundle}`), syntax-checked and covered by fake-transport tests, **not run on a real VPS**. Deploy stays blocked until the owner ticks `openclaw.spec_approved` / `hermes_workspace.spec_approved` after one test-VPS run. Bundle asks for two addresses (n8n + Workspace). OpenClaw login token / Workspace password are generated on the server and shown in the panel on request (never stored or logged); OpenClaw browser pairing via "Approve my browser" |
 | Server actions (admin) | Partial | Restart/stop/start verified live on the test VPS. Reboot, n8n reset login, reinstall/wipe not run live |
 | Customer VPS panel | Partial | Tabs, live usage (stats.sh verified live, read-only), own/generated root password (chpasswd verified in a throwaway container), reboot/restart/reset login, reinstall. Password change and reinstall not run on a real server yet |
 | AI All-Access delivery | Built | Staff paste the gateway key; customer page shows base URL + key + snippets. ModelGo reseller permission still to confirm |
@@ -121,3 +121,9 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - Each AmbitionHost Setup button links to `/{product}?utm_source=ambitionhost&plan={plan-slug}#plan-{plan-slug}`. The product page then says "You chose Aurora on AmbitionHost. It is the same plan here…" (size and price) and highlights that card as "Your AmbitionHost choice". Unknown plans, other products' plans and visits without `utm_source=ambitionhost` show nothing.
   - Because several products now share plan names, new order lines and invoices name the product too, e.g. "OpenClaw Hosting — Aurora". Existing orders keep their stored line names.
   - The AmbitionHost page's plan enquiry dialog can also email the enquiry to support@developerjet.com from the AmbitionHost server (PHP `mail()`, Reply-To = customer). That page is not in this repository.
+- 2026-12-04 automatic install for the remaining AI products and digital-service requests (owner request):
+  - New reviewed-but-untested installers: OpenClaw (official installer, Gateway as the unprivileged `openclaw` user via systemd, loopback + token login, Caddy HTTPS), Hermes Workspace (hermes-agent + hermes-workspace containers behind Caddy, generated password) and AI Complete Bundle (Hermes CLI + one Docker stack with n8n and Hermes Workspace on two addresses). Gated: Deploy stays blocked until the owner ticks `openclaw.spec_approved` / `hermes_workspace.spec_approved` after one test-VPS run. Not run on a real server yet.
+  - Bundle order page asks for an n8n address and a Hermes Workspace address (`config.workspace_domain`, unique, cleared by Reset setup); `{workspace_domain}` is a second validated, quoted placeholder.
+  - Customer panel: Sign-in box with Show login token / Show password (read from the server on request, never stored or logged; audit records only that it was viewed) and Approve my browser for OpenClaw pairing.
+  - Digital services: richer plan content (no prices or counts invented), required phone on every requirement form, the full requirement emailed to `sales.notify_email` with Reply-To the client, new Website Maintenance page with 3 quote plans. Production needs `php artisan db:seed --class=ServicesCatalogSeeder --force` and `--class=DocsSeeder --force`.
+  - Node.js page lists exactly what the customer receives on delivery. OpenClaw and Hermes Workspace help articles rewritten for the new sign-in flow.

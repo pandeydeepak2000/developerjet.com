@@ -69,7 +69,34 @@ class ServicePanelController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with($result['ok'] ? 'success' : 'error', $result['message'].($result['ok'] && $action === 'reset_login' ? ' Open your app and create the owner account again — your workflows are kept.' : ''));
+        $extra = '';
+        if ($result['ok'] && $action === 'reset_login') {
+            $button = $actions->appSecretMeta($service)['button'] ?? null;
+            $extra = match (true) {
+                $service->kind === 'bundle' => ' n8n: open it and create the owner account again (workflows are kept). Hermes Workspace: press “Show password” for the new password.',
+                $button !== null => ' Press “'.$button.'” to see the new one.',
+                default => ' Open your app and create the owner account again — your workflows are kept.',
+            };
+        } elseif ($action === 'approve_device' && $result['output'] !== '') {
+            $extra = ' '.trim((string) last(preg_split('/\R/', $result['output'])));
+        }
+
+        return back()->with($result['ok'] ? 'success' : 'error', $result['message'].$extra);
+    }
+
+    /** "Show login token / password": the app's own login secret, read from the server for the owner (never stored). */
+    public function appSecret(Service $service, ServerActions $actions): JsonResponse
+    {
+        $this->authorize('view', $service);
+        abort_unless($actions->appSecretMeta($service) !== null, 404);
+
+        try {
+            $secret = $actions->appSecret($service, request()->user());
+        } catch (OrderException $e) {
+            return response()->json(['message' => $e->getMessage()], 422)->header('Cache-Control', 'no-store, private');
+        }
+
+        return response()->json(['secret' => $secret])->header('Cache-Control', 'no-store, private');
     }
 
     /** Live usage (CPU, RAM, disk, network, uptime) for the panel. Cached per server, so polling is cheap. */

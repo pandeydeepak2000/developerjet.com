@@ -7,7 +7,7 @@
     <form class="admin-filters" method="GET" action="{{ route('admin.projects.index') }}">
         <input type="search" name="q" value="{{ request('q') }}" placeholder="Project number or title" aria-label="Search projects">
         <select name="status" aria-label="Status"><option value="">Status: all</option>@foreach (['planning', 'active', 'on_hold', 'review', 'completed', 'cancelled'] as $s)<option value="{{ $s }}" @selected(request('status') === $s)>{{ \Illuminate\Support\Str::headline($s) }}</option>@endforeach</select>
-        <select name="kind" aria-label="Type"><option value="">Type: all</option>@foreach (['wordpress', 'laravel', 'web', 'seo'] as $k)<option value="{{ $k }}" @selected(request('kind') === $k)>{{ ucfirst($k) }}</option>@endforeach</select>
+        <select name="kind" aria-label="Type"><option value="">Type: all</option>@foreach (['wordpress', 'laravel', 'web', 'seo', 'maintenance'] as $k)<option value="{{ $k }}" @selected(request('kind') === $k)>{{ ucfirst($k) }}</option>@endforeach</select>
         <button class="admin-btn admin-btn-quiet" type="submit">Filter</button>
     </form>
     @if ($projects->isEmpty())

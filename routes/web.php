@@ -112,7 +112,8 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
         Route::post('/services/{service}/ai', [ServicePanelController::class, 'configureAi'])->middleware('throttle:20,1')->name('dashboard.services.ai');
         Route::post('/services/{service}/domain', [ServicePanelController::class, 'domain'])->middleware('throttle:20,1')->name('dashboard.services.domain');
         Route::post('/services/{service}/verify-domain', [ServicePanelController::class, 'verifyDomain'])->middleware('throttle:10,1')->name('dashboard.services.verify-domain');
-        Route::post('/services/{service}/action/{action}', [ServicePanelController::class, 'action'])->whereIn('action', ['reboot', 'restart_app', 'reset_login'])->middleware('throttle:6,1')->name('dashboard.services.action');
+        Route::post('/services/{service}/action/{action}', [ServicePanelController::class, 'action'])->whereIn('action', ['reboot', 'restart_app', 'reset_login', 'approve_device'])->middleware('throttle:6,1')->name('dashboard.services.action');
+        Route::post('/services/{service}/app-secret', [ServicePanelController::class, 'appSecret'])->middleware('throttle:vps-sensitive')->name('dashboard.services.app-secret');
         Route::get('/services/{service}/stats', [ServicePanelController::class, 'stats'])->middleware('throttle:vps-stats')->name('dashboard.services.stats');
         Route::post('/services/{service}/root-password', [ServicePanelController::class, 'rootPassword'])->middleware('throttle:vps-sensitive')->name('dashboard.services.root-password');
         Route::post('/services/{service}/reinstall', [ServicePanelController::class, 'reinstall'])->middleware('throttle:vps-sensitive')->name('dashboard.services.reinstall');
@@ -221,7 +222,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/services/{service}/setup', [Admin\DeploymentController::class, 'setup'])->name('admin.services.setup');
         Route::post('/services/{service}/delivered', [Admin\DeploymentController::class, 'delivered'])->name('admin.services.delivered');
         Route::post('/services/{service}/reset', [Admin\DeploymentController::class, 'reset'])->name('admin.services.reset');
-        Route::post('/services/{service}/action/{action}', [Admin\DeploymentController::class, 'action'])->whereIn('action', ['reboot', 'restart_app', 'reset_login', 'stop_app', 'start_app'])->name('admin.services.action');
+        Route::post('/services/{service}/action/{action}', [Admin\DeploymentController::class, 'action'])->whereIn('action', ['reboot', 'restart_app', 'reset_login', 'stop_app', 'start_app', 'approve_device'])->name('admin.services.action');
         Route::post('/services/{service}/reinstall', [Admin\DeploymentController::class, 'reinstall'])->name('admin.services.reinstall');
         Route::post('/services/{service}/access', [Admin\DeploymentController::class, 'deliverAccess'])->name('admin.services.access');
         Route::post('/services/{service}/access-status', [Admin\DeploymentController::class, 'accessStatus'])->name('admin.services.access-status');

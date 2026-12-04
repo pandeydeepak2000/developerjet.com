@@ -71,6 +71,7 @@ class DeploymentAutomationTest extends TestCase
     {
         Setting::set('n8n.resale_verified', '1');
         Setting::set('openclaw.spec_approved', '1');
+        Setting::set('hermes_workspace.spec_approved', '1');
     }
 
     private function paidService(string $slug): Service
@@ -119,6 +120,10 @@ class DeploymentAutomationTest extends TestCase
         // Web apps need their address before a live install (HTTPS); staff set a DeveloperJet subdomain.
         if (config('provisioning.recipes.'.$kind.'.needs_domain')) {
             $service->refresh()->forceFill(['config' => array_merge($service->config ?? [], ['assigned_domain' => str_replace('_', '-', $kind).'.example.com'])])->save();
+        }
+        // The AI Complete Bundle serves two apps, so it also needs its Hermes Workspace address.
+        if ($second = config('provisioning.recipes.'.$kind.'.second_domain.key')) {
+            $service->refresh()->forceFill(['config' => array_merge($service->config ?? [], [$second => 'ws-'.str_replace('_', '-', $kind).'.example.com'])])->save();
         }
 
         // 3. Dry run first: records the plan but NEVER runs anything or activates the service.

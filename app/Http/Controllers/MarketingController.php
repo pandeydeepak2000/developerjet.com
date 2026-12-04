@@ -76,7 +76,7 @@ class MarketingController extends Controller
             ['Web Development', 'services.show', 'web-development'],
             ['SEO Services', 'services.show', 'seo'],
             ['Custom AI Application Development', null, null],
-            ['Website Maintenance', null, null],
+            ['Website Maintenance', 'services.show', 'website-maintenance'],
             ['Website and Application Deployment', null, null],
             ['Business Automation', 'business-automation', null],
         ]]);

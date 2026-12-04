@@ -107,6 +107,54 @@ class ServerActions
         return ['ok' => $ok, 'message' => $ok ? $label.' — done.' : $label.' failed (exit '.$result['exit'].').', 'output' => $tail];
     }
 
+    /**
+     * The app's own login secret kept on the server (OpenClaw login token, Hermes Workspace password), when the
+     * product has one: recipes.<kind>.app_secret = [script, label, button].
+     *
+     * @return array{script: string, label: string, button: string}|null
+     */
+    public function appSecretMeta(Service $service): ?array
+    {
+        if (! $this->liveOn() || ! $service->server_id || $service->status !== 'active') {
+            return null;
+        }
+
+        return $this->recipes->recipe($service->kind)['app_secret'] ?? null;
+    }
+
+    /**
+     * Read the app login secret from the server for the signed-in owner. The value goes back to the browser only:
+     * it is never stored, logged or written to the audit trail (only the fact that it was viewed is).
+     */
+    public function appSecret(Service $service, User $actor): string
+    {
+        $meta = $this->appSecretMeta($service) ?? throw new OrderException('This service has no app login to show.');
+        $server = $service->server ?? throw new OrderException('No server is assigned to this service.');
+        $template = $meta['script'];
+        $script = str_starts_with($template, '@') ? RecipeRegistry::script(substr($template, 1)) : $template;
+
+        try {
+            $fingerprint = $this->transport->connect($server, $server->ssh_host_fingerprint ?: null);
+            if (! $server->ssh_host_fingerprint) {
+                $server->forceFill(['ssh_host_fingerprint' => $fingerprint])->save();
+            }
+            $result = $this->transport->exec($script);
+        } catch (TransportException $e) {
+            Audit::log('server.app_secret_failed', $service, ['reason' => mb_substr($e->getMessage(), 0, 200)], $actor->id);
+            throw new OrderException('Could not reach the server: '.$e->getMessage());
+        } finally {
+            $this->transport->disconnect();
+        }
+
+        if ($result['exit'] !== 0 || ! preg_match('/^TOKEN=([A-Za-z0-9._-]{8,200})$/m', (string) $result['stdout'], $m)) {
+            Audit::log('server.app_secret_failed', $service, ['exit' => $result['exit']], $actor->id);
+            throw new OrderException('The '.$meta['label'].' could not be read from the server. Try again, or open a support ticket.');
+        }
+        Audit::log('server.app_secret_viewed', $service, ['label' => $meta['label']], $actor->id);
+
+        return $m[1];
+    }
+
     /** Root password reset is offered for live, password-based root logins only (never for SSH-key servers). */
     public function canResetRootPassword(Service $service): bool
     {
