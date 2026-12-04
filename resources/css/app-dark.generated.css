@@ -57,6 +57,9 @@
 [data-theme="dark"] .dj-app .dj-provider{background:var(--c-card)}
 [data-theme="dark"] .dj-app .dj-model-choice{background:var(--c-card)}
 [data-theme="dark"] .dj-app .phone-field select{background:var(--c-card)}
+[data-theme="dark"] .dj-app .account-type legend{color:var(--c-text)}
+[data-theme="dark"] .dj-app .account-type__option span{background:var(--c-card)}
+[data-theme="dark"] .dj-app .account-business select{background:var(--c-card)}
 [data-theme="dark"] .dj-app .dj-plan__period select{background:var(--c-card)}
 [data-theme="dark"] .dj-app .dj-ba-industries li{background:var(--c-card)}
 [data-theme="dark"] .dj-app .dj-ba-offerings li{background:var(--c-card)}
@@ -105,3 +108,13 @@
 [data-theme="dark"] .dj-app .usage-charts figcaption{color:var(--c-text)}
 [data-theme="dark"] .dj-app .usage-foot div{background:var(--c-card-2)}
 [data-theme="dark"] .dj-app .action-card{background:var(--c-card)}
+[data-theme="dark"] .dj-app .svc-filter__chip{border-color:var(--c-line);background:var(--c-card);color:var(--c-text)}
+[data-theme="dark"] .dj-app .svc-filter__count{background:var(--c-card-2);color:var(--c-muted)}
+[data-theme="dark"] .dj-app .svc-search input{border-color:var(--c-line);background:var(--c-card)}
+[data-theme="dark"] .dj-app .svc-rows{border-color:var(--c-line);background:var(--c-card)}
+[data-theme="dark"] .dj-app .svc-row+.svc-row{border-top-color:var(--c-line)}
+[data-theme="dark"] .dj-app .svc-row:not(.svc-row--head):hover{background:var(--c-card-2)}
+[data-theme="dark"] .dj-app .svc-row--head{background:var(--c-card-2);color:var(--c-muted)}
+[data-theme="dark"] .dj-app .svc-row__title a{color:var(--c-text)}
+[data-theme="dark"] .dj-app .svc-row__title small,[data-theme="dark"] .dj-app .svc-row__status small,[data-theme="dark"] .dj-app .svc-row__renew small{color:var(--c-muted)}
+[data-theme="dark"] .dj-app .svc-row__status::before,[data-theme="dark"] .dj-app .svc-row__where::before,[data-theme="dark"] .dj-app .svc-row__renew::before{color:var(--c-muted)}

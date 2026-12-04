@@ -38,13 +38,60 @@ class DashboardController extends Controller
         return view('dashboard.orders', ['orders' => $request->user()->orders()->latest()->paginate(15)]);
     }
 
+    /** Status tabs on "My services": key => [label, service statuses]. */
+    public const SERVICE_FILTERS = [
+        'active' => ['Active', ['active']],
+        'setup' => ['Setting up', ['pending_provisioning', 'provisioning', 'failed']],
+        'suspended' => ['Suspended', ['suspended']],
+        'ended' => ['Ended', ['cancelled', 'terminated', 'expired']],
+    ];
+
+    /**
+     * "My services": search (name, product, plan, address, IP or #id), status tabs with counts and 20 per page, so a
+     * customer with many services gets a fast page. Everything shown per row is eager-loaded (no query per row).
+     */
     public function services(Request $request): View
     {
+        $user = $request->user();
+        $status = array_key_exists((string) $request->query('status'), self::SERVICE_FILTERS) ? (string) $request->query('status') : 'all';
+        $q = trim(mb_substr((string) $request->query('q', ''), 0, 100));
+
+        $byStatus = $user->services()->toBase()->selectRaw('status, count(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
+        $counts = ['all' => (int) $byStatus->sum()];
+        foreach (self::SERVICE_FILTERS as $key => [, $statuses]) {
+            $counts[$key] = (int) $byStatus->only($statuses)->sum();
+        }
+
+        $query = $user->services()
+            ->with('plan.resourceProfile', 'order', 'server:id,ip_address', 'subscription.invoices', 'latestLiveDeployment')
+            ->when($status !== 'all', fn ($w) => $w->whereIn('status', self::SERVICE_FILTERS[$status][1]));
+
+        if ($q !== '') {
+            $like = '%'.addcslashes($q, '%_\\').'%';
+            $id = preg_match('/^#?(\d{1,10})$/', $q, $m) ? (int) $m[1] : null;
+            $kinds = collect(config('provisioning.recipes'))->filter(fn ($r) => stripos($r['label'] ?? '', $q) !== false)->keys()->all();
+            $query->where(function ($w) use ($like, $id, $kinds) {
+                $w->where('label', 'like', $like)
+                    ->orWhere('custom_domain', 'like', $like)
+                    ->orWhere('config->assigned_domain', 'like', $like)
+                    ->orWhereHas('plan', fn ($p) => $p->where('name', 'like', $like))
+                    ->orWhereHas('server', fn ($s) => $s->where('ip_address', 'like', $like));
+                if ($kinds) {
+                    $w->orWhereIn('kind', $kinds);
+                }
+                if ($id) {
+                    $w->orWhere('id', $id);
+                }
+            });
+        }
+
         return view('dashboard.services', [
-            'services' => $request->user()->services()
-                ->with('plan.resourceProfile', 'order', 'subscription', 'latestLiveDeployment')
-                ->latest()->paginate(15),
+            'services' => $query->latest('id')->paginate(20)->withQueryString(),
             'registry' => app(RecipeRegistry::class),
+            'filters' => self::SERVICE_FILTERS,
+            'counts' => $counts,
+            'status' => $status,
+            'q' => $q,
         ]);
     }
 

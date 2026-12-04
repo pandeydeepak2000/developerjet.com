@@ -4,7 +4,7 @@ Last updated: 2026-12-04. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
-- Full suite (2026-12-04, after the OpenClaw / Workspace / Bundle installers and the digital-service request emails): 541 passed (5453 assertions).
+- Full suite (2026-12-04, after the My services search/filter): 544 passed (5487 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -127,3 +127,4 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - Customer panel: Sign-in box with Show login token / Show password (read from the server on request, never stored or logged; audit records only that it was viewed) and Approve my browser for OpenClaw pairing.
   - Digital services: richer plan content (no prices or counts invented), required phone on every requirement form, the full requirement emailed to `sales.notify_email` with Reply-To the client, new Website Maintenance page with 3 quote plans. Production needs `php artisan db:seed --class=ServicesCatalogSeeder --force` and `--class=DocsSeeder --force`.
   - Node.js page lists exactly what the customer receives on delivery. OpenClaw and Hermes Workspace help articles rewritten for the new sign-in flow.
+- 2026-12-04 customer My services list: status tabs with counts (All / Active / Setting up / Suspended / Ended), search by name, product, plan, address, IP or #id, 20 per page, compact rows (cards on mobile), all row data eager-loaded so the query count does not grow with the number of services (tested with 45 services; browser-checked with 50 on desktop and mobile).

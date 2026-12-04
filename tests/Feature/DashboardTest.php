@@ -27,7 +27,7 @@ class DashboardTest extends TestCase
 
         $this->get('/dashboard')->assertOk()->assertSee('Welcome, Asha')->assertSee('No orders yet');
         $this->get('/dashboard/orders')->assertOk()->assertSee('No orders yet');
-        $this->get('/dashboard/services')->assertOk()->assertSee('No active services');
+        $this->get('/dashboard/services')->assertOk()->assertSee('No services yet');
         $this->get('/dashboard/wallet')->assertOk()->assertSee('₹0')->assertSee('No transactions')->assertSee('Contact our Sales Team');
         $this->get('/dashboard/invoices')->assertOk()->assertSee('No invoices yet');
     }
