@@ -36,6 +36,8 @@ return [
         'notifications' => ['label' => 'Notifications', 'actions' => ['view', 'edit']],
         'settings' => ['label' => 'Settings', 'actions' => ['view', 'edit']],
         'security_logs' => ['label' => 'Security Logs', 'actions' => ['view', 'export']],
+        // Customer MCP connections (Claude / ChatGPT / Cline). edit = create, change limits, suspend, rotate, revoke.
+        'ai_connectors' => ['label' => 'AI connectors (MCP)', 'actions' => ['view', 'edit']],
     ],
 
     // Default role templates. Seeded once; Super Admin may edit them (custom roles are unrestricted).
@@ -44,14 +46,14 @@ return [
         'admin' => ['name' => 'Administrator', 'grants' => [
             'dashboard.view', 'customers.view', 'customers.edit', 'customers.impersonate', 'products.view', 'categories.*', 'plans.view', 'plans.create', 'plans.edit',
             'addons.*', 'orders.view', 'orders.edit', 'orders.assign', 'payments.view', 'wallet.view', 'invoices.view', 'subscriptions.*',
-            'servers.*', 'deployments.*', 'projects.*', 'seo.*', 'tickets.*', 'docs.*', 'notifications.view', 'leads.*', 'supplier_costs.view',
+            'servers.*', 'deployments.*', 'projects.*', 'seo.*', 'tickets.*', 'docs.*', 'notifications.view', 'leads.*', 'supplier_costs.view', 'ai_connectors.*',
         ]],
         'billing-staff' => ['name' => 'Billing Staff', 'grants' => [
             'dashboard.view', 'customers.view', 'orders.view', 'payments.view', 'payments.export', 'wallet.view', 'wallet.create', 'wallet.approve',
             'invoices.view', 'invoices.create', 'invoices.export', 'subscriptions.view',
         ]],
         'technical-support' => ['name' => 'Technical Support', 'grants' => [
-            'dashboard.view', 'customers.view', 'orders.view', 'servers.view', 'deployments.view', 'tickets.view', 'tickets.reply', 'tickets.edit', 'docs.view', 'leads.view',
+            'dashboard.view', 'customers.view', 'orders.view', 'servers.view', 'deployments.view', 'tickets.view', 'tickets.reply', 'tickets.edit', 'docs.view', 'leads.view', 'ai_connectors.view',
         ]],
         'sales-staff' => ['name' => 'Sales Staff', 'grants' => [
             'dashboard.view', 'customers.view', 'orders.view', 'wallet.view', 'projects.view', 'projects.create', 'tickets.view', 'leads.view', 'leads.edit',

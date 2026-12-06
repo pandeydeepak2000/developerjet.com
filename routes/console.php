@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\McpRequestLog;
 use App\Services\Payments\PaymentService;
 use App\Services\RenewalService;
 use App\Services\ServerMonitor;
@@ -40,3 +41,11 @@ Artisan::command('servers:check-renewals {days=7}', function (ServerMonitor $mon
 })->purpose('Alert admins about supplier VPS renewals that are due or overdue');
 
 Schedule::command('servers:check-renewals')->dailyAt('08:30')->withoutOverlapping();
+
+Artisan::command('mcp:prune-logs', function () {
+    $days = max(1, (int) config('mcp.log_retention_days'));
+    $deleted = McpRequestLog::where('created_at', '<', now()->subDays($days))->delete();
+    $this->info("Deleted {$deleted} MCP request log row(s) older than {$days} days.");
+})->purpose('Delete AI connector (MCP) request logs older than MCP_LOG_RETENTION_DAYS (connections are never deleted)');
+
+Schedule::command('mcp:prune-logs')->dailyAt('03:30')->withoutOverlapping();

@@ -27,6 +27,7 @@
                 ['dashboard.requests', 'Quotes', 'dashboard.requests*', 'chat'],
                 ['dashboard.automation', 'Automation requests', 'dashboard.automation*', 'workflow'],
                 ['dashboard.keys', 'AI API keys', 'dashboard.keys*', 'key'],
+                ['dashboard.mcp', 'AI connectors', 'dashboard.mcp*', 'spark'],
             ],
             'Billing' => array_values(array_filter([
                 \Illuminate\Support\Facades\Route::has('dashboard.subscriptions') ? ['dashboard.subscriptions', 'Subscriptions & renewals', 'dashboard.subscriptions*', 'clock'] : null,

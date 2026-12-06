@@ -1,10 +1,10 @@
 # Project status - DeveloperJet
 
-Last updated: 2026-12-04. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
+Last updated: 2026-12-06. "Verified live" = ran on the owner's test VPS or the live site. Everything else is verified by automated tests on SQLite and, where noted, by browser screenshots on an isolated QA database.
 
 ## Current verified baseline
 
-- Full suite (2026-12-04, after the reboot lock, Save & deploy and VPS reuse fixes): 551 passed (5581 assertions).
+- Full suite (2026-12-06, after AI connectors / MCP + public page): 560 passed (5779 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
 
@@ -38,6 +38,7 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 | Infrastructure inventory | Built | Providers, offers, servers, cost/margin guards, supplier renewal alerts. All suppliers manual |
 | Supplier APIs, Proxmox | Not built | ManualAdapter only; ProxmoxAdapter hard-disabled |
 | Exports | Built | CSV only (9 types), allow-listed columns. No XLSX |
+| AI connectors (MCP server) | Built | `/mcp` Streamable HTTP for Claude, ChatGPT, Cline, Claude Code; per-customer tokens (hash only, shown once), scopes (read-only default, ticket writes opt-in), rate limits, IP allow-list, request log, admin oversight. Verified with the official MCP SDK client against an isolated QA copy; not yet tried from a real claude.ai / ChatGPT / Cline install on production |
 | Help centre (`/docs`) | Built | Markdown articles from `database/seeders/docs/`, ranked search, upgrade-safe seeder |
 | Backups, monitoring | Not built | Backups are the customer's responsibility (self-hosted); no app-level DB backup |
 
@@ -135,3 +136,9 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
   - Order page step 1 shows why a save failed ("Not saved: …" box and field errors). A VPS used by another order names that order and the `orders:purge` command to free it; `orders:purge`, and reusing a released VPS on a new order, forget the old SSH host key (the VPS is usually reinstalled between tests), so it is pinned again on first connect.
   - Node.js customers get a "Deploy your Node.js app" guide in the panel instead of the AI-key box: clone into /var/www/app (the old `git clone … .` failed because the starter app is there), build, start with PM2, connect a domain with a one-line Caddyfile, everyday commands. Help article fixed the same way (production needs `php artisan db:seed --class=DocsSeeder --force`). Node.js was deployed on the real test VPS on 2026-12-04 (service Active, live usage readable); deploying an own app and the domain step are not yet tried there.
   - Tests: `RebootLockTest` (7). Browser-checked the customer banner and activity list on the QA database; the admin page is covered by tests only. Not run against a real VPS reboot yet.
+- 2026-12-06 AI connectors (MCP server) (owner request):
+  - Customers connect Claude, ChatGPT, Cline or Claude Code to their own account: Dashboard → AI connectors (create with scopes / expiry / token-in-URL, token shown once, copy-paste setup per client, New token, Revoke, recent activity). Endpoint `/mcp` (Bearer) or `/mcp/{token}`; 13 tools (search/fetch, account, services, orders, invoices, wallet, tickets, docs; create/reply ticket only with `tickets.write`). Details: docs/03 §15.
+  - Admin → Customers → AI connectors (`ai_connectors.view` / `.edit`): on/off switch, KPIs, list, create for a customer, edit scopes / limits / IP allow-list, suspend, rotate, revoke, request log. `mcp:prune-logs` daily. New help article "Connect Claude, ChatGPT or Cline".
+  - Public page `/ai-connectors` (what it is, example questions, 4 steps, per-app setup, security, FAQ), linked from the Products menu (AI Products), the mobile drawer, the footer and the sitemap. Checked in a browser at 1280px and 390px (no overflow).
+  - Tests: `McpServerTest` (8: protocol, auth, throttles, isolation, private notes hidden, scopes, write budget, log sanitising, customer + admin screens, pruning). Real client: official `@modelcontextprotocol/sdk` 1.32.2 StreamableHTTP client connected in header and URL mode on an isolated SQLite copy (handshake, tools/list, all read tools, foreign id refused, ticket created). Dashboard page browser-checked at 1280 and 390 px.
+  - Production needs `php artisan migrate` (2 new tables) and, for existing roles, granting `ai_connectors.*` in Staff & roles (Super Admin has it already). Not yet tried from a real Cline / claude.ai / ChatGPT against the live site.

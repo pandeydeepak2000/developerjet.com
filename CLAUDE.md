@@ -59,3 +59,9 @@ Read first: `README.md` (documentation map), `docs/01_DEVELOPER_GUIDE.md`, `docs
 - Install steps are reviewed, idempotent scripts in `resources/provisioning/*.sh`, referenced as `@path` in `config/provisioning.php`. Only add/approve a script after running it on a real test VPS; keep unapproved steps `null` (Deploy stops safely there).
 - Host keys use trust-on-first-use (pinned on first connect). Never log the server password (SshWorker redacts it).
 - Production needs `composer install` (phpseclib), `PROVISIONING_LIVE_ENABLED=true`, `PROVISIONING_WORKER=ssh`, and outbound port 22 from the host.
+
+## v0.7 notes (AI connectors / MCP, 2026-12-06)
+- Customer MCP server at `/mcp` (Bearer `djmcp_…`) and `/mcp/{token}`; routes in `routes/mcp.php`, loaded outside the `web` group in `bootstrap/app.php` (no session/CSRF). Code: `app/Services/Mcp/*`, `McpController`, `CustomerMcpController`, `Admin\McpController`. See docs/03 §15.
+- Every tool must stay scoped to the connection's `user_id`; never return secrets or private staff notes. Write tools need an explicit scope and are off by default.
+- Tokens are stored only as SHA-256 and shown once (flashed). Never log tokens or message bodies (`McpLogger::sanitise`).
+- Tests: `McpServerTest`. Real-client check: official `@modelcontextprotocol/sdk` StreamableHTTP client against an isolated SQLite copy served by `php -S`.

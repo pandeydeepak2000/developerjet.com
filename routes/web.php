@@ -12,6 +12,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CustomerApiKeyController;
 use App\Http\Controllers\CustomerAutomationController;
 use App\Http\Controllers\CustomerInvoiceController;
+use App\Http\Controllers\CustomerMcpController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\CustomerProfileController;
 use App\Http\Controllers\CustomerProjectController;
@@ -47,6 +48,7 @@ Route::get('/business-automation', [BusinessAutomationController::class, 'show']
 Route::post('/business-automation', [BusinessAutomationController::class, 'store'])->middleware('throttle:automation-requests')->name('business-automation.store');
 Route::get('/business-automation/thank-you', [BusinessAutomationController::class, 'thanks'])->name('business-automation.thanks');
 Route::get('/{product}', [MarketingController::class, 'product'])->whereIn('product', ['claude-code', 'docker-vps', 'nodejs-hosting', 'openclaw', 'ai-complete-bundle'])->name('product.show');
+Route::view('/ai-connectors', 'pages.ai-connectors')->name('ai-connectors');
 Route::view('/about', 'pages.about')->name('about');
 Route::view('/contact', 'pages.contact')->name('contact');
 Route::view('/terms', 'pages.terms')->name('terms');
@@ -126,6 +128,11 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
         Route::get('/api-keys', [CustomerApiKeyController::class, 'index'])->name('dashboard.keys');
         Route::post('/api-keys', [CustomerApiKeyController::class, 'store'])->middleware('throttle:20,1')->name('dashboard.keys.store');
         Route::delete('/api-keys/{key}', [CustomerApiKeyController::class, 'destroy'])->whereNumber('key')->name('dashboard.keys.destroy');
+        // AI connectors (MCP): connect Claude / ChatGPT / Cline to this account. The token is shown once.
+        Route::get('/ai-connectors', [CustomerMcpController::class, 'index'])->name('dashboard.mcp');
+        Route::post('/ai-connectors', [CustomerMcpController::class, 'store'])->middleware('throttle:10,1')->name('dashboard.mcp.store');
+        Route::post('/ai-connectors/{connection}/rotate', [CustomerMcpController::class, 'rotate'])->whereNumber('connection')->middleware('throttle:10,1')->name('dashboard.mcp.rotate');
+        Route::post('/ai-connectors/{connection}/revoke', [CustomerMcpController::class, 'revoke'])->whereNumber('connection')->middleware('throttle:20,1')->name('dashboard.mcp.revoke');
         Route::put('/profile/billing', [CustomerProfileController::class, 'billing'])->middleware('throttle:20,1')->name('dashboard.profile.billing');
         Route::put('/profile/password', [CustomerProfileController::class, 'password'])->middleware('throttle:10,1')->name('dashboard.profile.password');
 
@@ -303,6 +310,16 @@ Route::prefix('admin')->group(function () {
         Route::post('/users/{user}/email', [Admin\UserManagerController::class, 'updateEmail'])->whereNumber('user')->middleware('staff.reauth')->name('admin.users.email');
         Route::post('/users/{user}/impersonate', [Admin\UserManagerController::class, 'impersonate'])->whereNumber('user')->middleware(['staff.reauth', 'throttle:10,1'])->name('admin.users.impersonate');
         Route::post('/impersonation/exit', [Admin\UserManagerController::class, 'exitImpersonation'])->name('admin.impersonation.exit');
+
+        // AI connectors (MCP): oversight of customers' Claude / ChatGPT / Cline connections. Token-revealing actions re-auth.
+        Route::get('/ai-connectors', [Admin\McpController::class, 'index'])->name('admin.mcp.index');
+        Route::post('/ai-connectors', [Admin\McpController::class, 'store'])->middleware(['staff.reauth', 'throttle:20,1'])->name('admin.mcp.store');
+        Route::post('/ai-connectors/server', [Admin\McpController::class, 'toggle'])->middleware('staff.reauth')->name('admin.mcp.toggle');
+        Route::get('/ai-connectors/{connection}', [Admin\McpController::class, 'show'])->whereNumber('connection')->name('admin.mcp.show');
+        Route::put('/ai-connectors/{connection}', [Admin\McpController::class, 'update'])->whereNumber('connection')->name('admin.mcp.update');
+        Route::post('/ai-connectors/{connection}/status', [Admin\McpController::class, 'status'])->whereNumber('connection')->name('admin.mcp.status');
+        Route::post('/ai-connectors/{connection}/rotate', [Admin\McpController::class, 'rotate'])->whereNumber('connection')->middleware('staff.reauth')->name('admin.mcp.rotate');
+        Route::post('/ai-connectors/{connection}/revoke', [Admin\McpController::class, 'revoke'])->whereNumber('connection')->name('admin.mcp.revoke');
 
         // Business Automation leads & quotations (sales workflow; permission + ownership checked per action)
         Route::get('/leads', [Admin\AutomationLeadController::class, 'index'])->name('admin.leads.index');

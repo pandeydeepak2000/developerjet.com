@@ -33,6 +33,7 @@ return [
                 ['n8n Automation Hosting', 'n8n', null, 'Self-hosted workflow automation', 'workflow', null],
                 ['OpenClaw', 'product.show', 'openclaw', 'Isolated personal AI assistant', 'shield', null],
                 ['AI Complete Bundle', 'product.show', 'ai-complete-bundle', 'Hermes CLI, Workspace and n8n together', 'layers', null],
+                ['AI Connectors (MCP)', 'ai-connectors', null, 'Use Claude, ChatGPT or Cline with your account', 'spark', null],
             ],
         ],
         'Developer Hosting' => [

@@ -23,6 +23,7 @@ class AdminNav
         ]],
         ['Customers', 'user', [
             ['Customers', 'admin.users.index', 'customers.view', 'admin/users*|admin/impersonat*'],
+            ['AI connectors', 'admin.mcp.index', 'ai_connectors.view', 'admin/ai-connectors*'],
         ]],
         ['Servers', 'server', [
             ['Servers', 'admin.resource.index:servers', 'servers.view', 'admin/r/servers*'],

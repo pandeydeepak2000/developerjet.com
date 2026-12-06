@@ -16,7 +16,7 @@ class SitemapController extends Controller
     {
         $routes = [
             ['home', null], ['plans', null], ['hermes', null], ['hermes.cli', null], ['hermes.workspace', null], ['n8n', null],
-            ['digital-services', null], ['ai-app-hosting', null], ['business-automation', null], ['compare.index', null],
+            ['digital-services', null], ['ai-app-hosting', null], ['business-automation', null], ['ai-connectors', null], ['compare.index', null],
             ['docs.index', null], ['about', null], ['contact', null], ['terms', null], ['privacy', null], ['refund', null],
         ];
         if (Features::aiAllAccess()) {

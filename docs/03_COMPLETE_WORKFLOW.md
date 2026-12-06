@@ -119,7 +119,22 @@ All staff sign in at `/staff/{slug}/login` (default `developerjet`) on the separ
 - **Panel says "could not reach your server":** the server is rebooting, or its root password was changed outside the panel. Ask the customer for the new password and save it on the server record (Servers → edit → root password).
 - **Wrong server picked:** Reset setup before delivery; the VPS itself is not wiped.
 
-## 15. What is not built or not verified
+## 15. AI connectors (MCP)
+
+Customers connect an MCP client (Claude, ChatGPT, Cline, Claude Code) to **their own** account.
+
+- **Public page:** `/ai-connectors` (route `ai-connectors`, view `pages/ai-connectors.blade.php`) explains the feature and how to connect each app; linked from Products → AI Products, the mobile drawer, the footer (via `config/navigation.php`) and the sitemap. Signed-in customers get a button to Dashboard → AI connectors; guests get Register.
+
+- **Endpoint:** `POST /mcp` with `Authorization: Bearer djmcp_…`, or `POST /mcp/djmcp_…` for clients that only take a URL (claude.ai, ChatGPT; allowed per connection). Streamable HTTP, stateless, JSON responses; protocol versions 2025-06-18, 2025-03-26, 2024-11-05. `GET`/`DELETE` answer 405 (no SSE stream, no sessions). Loaded from `routes/mcp.php` outside the `web` group (no session, cookies or CSRF).
+- **Tools** (`App\Services\Mcp\McpToolCatalog`): `search` / `fetch` (ChatGPT connector shape), `get_account_summary`, `list_services`, `get_service`, `list_orders`, `list_invoices`, `get_wallet`, `list_tickets`, `get_ticket`, `search_docs`, and with the `tickets.write` scope `create_ticket` / `reply_ticket`. Every query is scoped to the connection's customer; secrets (root/app passwords, AI keys) and private staff notes are never returned.
+- **Scopes:** `account.read`, `services.read`, `billing.read`, `tickets.read`, `docs.read` (default) and `tickets.write` (opt-in). Tools outside the scopes are not listed and are refused if called.
+- **Checks, in order:** global switch (`mcp.enabled` setting) → browser `Origin` allow-list (`MCP_ALLOWED_ORIGINS`; no Origin is allowed) → failed-token throttle per IP (20/min) → token (SHA-256 lookup) → status / expiry / customer active → IP allow-list → per-connection rate limit (default 60/min) → body size (256 KB). Ticket writes also have 10 per hour per connection.
+- **Tokens:** `djmcp_` + 40 random characters, stored only as SHA-256, shown once after create / rotate. Max 5 non-revoked connectors per customer.
+- **Customer:** Dashboard → AI connectors: create (name, app, scopes, expiry, token-in-URL), copy-paste setup for each client, New token, Revoke, recent activity.
+- **Staff:** Admin → Customers → AI connectors (`ai_connectors.view` / `ai_connectors.edit`): KPIs, switch the server on/off, connections list, create for a customer, edit scopes / limits / IP allow-list, suspend / reactivate, rotate, revoke, request log. Create, rotate and the on/off switch need re-authentication. Everything is audited (`mcp.*`).
+- **Logs:** one row per request in `mcp_request_logs` (method, tool, result, HTTP status, sanitised argument names, client, IP, duration); never tokens or message text. `mcp:prune-logs` (daily 03:30) deletes rows older than `MCP_LOG_RETENTION_DAYS` (90).
+
+## 16. What is not built or not verified
 
 - Proxmox / own hypervisor (automatic VPS creation, power off/on, browser console, OS reinstall from the panel): planned, needs a dedicated server.
 - Supplier APIs (DesiVPS, EricHost, Contabo, Server Broker): none assumed; adapters only from official docs and authorised credentials.
