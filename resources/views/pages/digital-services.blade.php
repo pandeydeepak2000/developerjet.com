@@ -14,6 +14,8 @@
             'Website Maintenance' => ['wrench', 'Ongoing care for an existing website, on request.', 'maintenance'],
             'Website and Application Deployment' => ['rocket', 'Getting your site or application live on a server.', 'deployment'],
             'Business Automation' => ['workflow', 'Custom workflows connecting your leads, tools and reports.', 'business-automation'],
+            'Ecommerce Development' => ['cart', 'Custom online stores and ecommerce solutions built to your requirements.', 'ecommerce-development'],
+            'Mobile App Development' => ['browser', 'iOS and Android mobile apps designed and built for your business.', 'mobile-app-development'],
         ];
     @endphp
 

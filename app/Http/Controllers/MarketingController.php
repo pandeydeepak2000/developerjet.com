@@ -79,6 +79,8 @@ class MarketingController extends Controller
             ['Website Maintenance', 'services.show', 'website-maintenance'],
             ['Website and Application Deployment', null, null],
             ['Business Automation', 'business-automation', null],
+            ['Ecommerce Development', 'services.ecommerce', null],
+            ['Mobile App Development', 'services.mobile-app', null],
         ]]);
     }
 

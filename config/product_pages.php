@@ -53,6 +53,7 @@ return [
         ],
         'plan_extras' => ['Hermes CLI installed and configured', 'Full root access over SSH'],
         'plan_note' => null,
+        'plan_card_note' => 'Your own API key needed.',
         'setup' => 'Installation and configuration included',
         'support_scope' => 'Server setup and installation. Backups not included.',
         'compare_with' => ['hermes-cli', 'hermes-workspace', 'claude-code', 'ai-complete-bundle'],

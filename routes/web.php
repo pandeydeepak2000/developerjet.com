@@ -59,6 +59,13 @@ Route::view('/refund', 'pages.refund')->name('refund');
 Route::get('/docs', [DocsController::class, 'index'])->name('docs.index');
 Route::get('/docs/{slug}', [DocsController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('docs.show');
 
+// Static service pages (contact-sales, no DB plans required)
+Route::view('/services/ecommerce-development', 'pages.ecommerce-services')->name('services.ecommerce');
+Route::view('/services/mobile-app-development', 'pages.mobile-app-services')->name('services.mobile-app');
+
+// Internal pricing reference — not linked from public navigation
+Route::view('/web-dev-pricing', 'pages.web-dev-pricing')->name('web-dev-pricing');
+
 // Professional services (database-driven)
 Route::get('/services/{page}', [ServicesController::class, 'show'])->whereIn('page', array_keys(ServicesController::PAGES))->name('services.show');
 

@@ -116,7 +116,7 @@
 
             <x-plan-grid :count="$plans->count()" :label="$productName.' plans'">
                 @forelse ($plans as $plan)
-                    <x-plan-card :plan="$plan" :product="$productName" :extras="$page['plan_extras'] ?? []" :setup="$page['setup'] ?? null" :support="$page['support_scope'] ?? null" :selected="$fromAmbitionHost?->is($plan) ?? false" />
+                    <x-plan-card :plan="$plan" :product="$productName" :extras="$page['plan_extras'] ?? []" :setup="$page['setup'] ?? null" :support="$page['support_scope'] ?? null" :selected="$fromAmbitionHost?->is($plan) ?? false" :note="$page['plan_card_note'] ?? null" />
                 @empty
                     <p class="dj-muted">No plans are published yet. <a href="{{ route('contact') }}">Talk to our team</a>.</p>
                 @endforelse
