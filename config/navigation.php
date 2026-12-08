@@ -54,6 +54,8 @@ return [
                 ['SEO Services', 'services.show', 'seo', 'Audits, tasks and monthly reports', 'search', null],
                 ['Website Maintenance', 'services.show', 'website-maintenance', 'Updates, checks and small changes', 'wrench', null],
                 ['Business Automation', 'business-automation', null, 'Custom workflows for your business', 'workflow', null],
+                ['Ecommerce Development', 'services.ecommerce', null, 'Online stores built to your requirements', 'cart', null],
+                ['Mobile App Development', 'services.mobile-app', null, 'iOS and Android apps for your business', 'browser', null],
             ],
         ],
     ],

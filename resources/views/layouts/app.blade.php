@@ -19,7 +19,7 @@
         $navProducts = \App\Support\Features::navProducts();
         $navQuick = config('navigation.header') ?? []; // never null, even while a deploy runs with an old config cache
         $navUrl = fn (array $l) => route($l[1], $l[2] ?? []).($l[5] ? '#'.$l[5] : '');
-        $productsActive = request()->routeIs('hermes*', 'n8n', 'ai-all-access', 'product.show', 'services.show', 'digital-services', 'compare.*', 'business-automation*', 'ai-app-hosting');
+        $productsActive = request()->routeIs('hermes*', 'n8n', 'ai-all-access', 'product.show', 'services.show', 'services.ecommerce', 'services.mobile-app', 'digital-services', 'compare.*', 'business-automation*', 'ai-app-hosting');
     @endphp
 
     <header class="dj-header" data-header>

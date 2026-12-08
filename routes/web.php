@@ -63,8 +63,9 @@ Route::get('/docs/{slug}', [DocsController::class, 'show'])->where('slug', '[a-z
 Route::view('/services/ecommerce-development', 'pages.ecommerce-services')->name('services.ecommerce');
 Route::view('/services/mobile-app-development', 'pages.mobile-app-services')->name('services.mobile-app');
 
-// Internal pricing reference — not linked from public navigation
+// Internal pricing references — not linked from public navigation
 Route::view('/web-dev-pricing', 'pages.web-dev-pricing')->name('web-dev-pricing');
+Route::view('/services/wordpress-plan', 'pages.wordpress-plan-pricing')->name('services.wordpress-plan');
 
 // Professional services (database-driven)
 Route::get('/services/{page}', [ServicesController::class, 'show'])->whereIn('page', array_keys(ServicesController::PAGES))->name('services.show');
