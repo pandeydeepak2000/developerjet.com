@@ -32,7 +32,7 @@ class AgentHostingCatalogSeeder extends Seeder
      */
     public const AGENT_TIERS = [
         'maple' => ['Maple', 'A compact starting point', 2, 4, 40, 'SSD', 799],
-        'aurora' => ['Aurora', 'More room to explore', 4, 6, 80, 'SSD', 1299],
+        'aurora' => ['Aurora', 'More room to explore', 4, 6, 80, 'SSD', 1199],
         'edge' => ['Edge', 'An 8 GB foundation', 4, 8, 100, 'NVMe', 1549],
         'rise' => ['Rise', 'Space for your next workflow', 6, 12, 200, 'NVMe', 2549],
         'boost' => ['Boost', 'A step up in resources', 8, 16, 250, 'NVMe', 3449],
@@ -49,7 +49,7 @@ class AgentHostingCatalogSeeder extends Seeder
      * admin, so re-running the seeder moves it to the AGENT_TIERS price. Any other price is left alone.
      */
     public const AMBITIONHOST_MONTHLY = [
-        'maple' => 699, 'aurora' => 1149, 'edge' => 1399, 'rise' => 2299, 'boost' => 3099,
+        'maple' => 699, 'aurora' => 1299, 'edge' => 1399, 'rise' => 2299, 'boost' => 3099,
         'prime' => 4149, 'power' => 5249, 'ultra' => 7099, 'titan' => 9999, 'infinity' => 15000,
     ];
 
