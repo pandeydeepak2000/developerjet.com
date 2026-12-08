@@ -1,571 +1,250 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WordPress Pricing</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap">
-<style>
-/* ── Tokens ─────────────────────────────────────────────── */
-:root {
-  --bg:          #f0f2f7;
-  --surface:     #ffffff;
-  --surface-alt: #f8f9fc;
-  --border:      #e2e6f0;
-  --fg:          #111827;
-  --fg-muted:    #6b7280;
-  --fg-subtle:   #9ca3af;
-  --accent:      #4f46e5;        /* indigo */
-  --accent-bg:   #eef2ff;
-  --accent-fg:   #3730a3;
-  --gold:        #d97706;        /* amber — popular tier */
-  --gold-bg:     #fffbeb;
-  --gold-border: #fcd34d;
-  --success:     #16a34a;
-  --header-from: #1e1b4b;
-  --header-to:   #312e81;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg:          #0f0f1a;
-    --surface:     #1a1a2e;
-    --surface-alt: #16213e;
-    --border:      #2d2d4a;
-    --fg:          #f1f5f9;
-    --fg-muted:    #94a3b8;
-    --fg-subtle:   #64748b;
-    --accent:      #818cf8;
-    --accent-bg:   #1e1b4b;
-    --accent-fg:   #c7d2fe;
-    --gold:        #fbbf24;
-    --gold-bg:     #1c1917;
-    --gold-border: #92400e;
-    --success:     #4ade80;
-    --header-from: #0f0f1a;
-    --header-to:   #1e1b4b;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg:          #0f0f1a;
-  --surface:     #1a1a2e;
-  --surface-alt: #16213e;
-  --border:      #2d2d4a;
-  --fg:          #f1f5f9;
-  --fg-muted:    #94a3b8;
-  --fg-subtle:   #64748b;
-  --accent:      #818cf8;
-  --accent-bg:   #1e1b4b;
-  --accent-fg:   #c7d2fe;
-  --gold:        #fbbf24;
-  --gold-bg:     #1c1917;
-  --gold-border: #92400e;
-  --success:     #4ade80;
-  --header-from: #0f0f1a;
-  --header-to:   #1e1b4b;
-  color-scheme: dark;
-}
+@extends('layouts.app')
 
-/* ── Reset & Base ───────────────────────────────────────── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body {
-  font-family: 'Inter', system-ui, sans-serif;
-  background: var(--bg);
-  color: var(--fg);
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
-}
+@section('title', 'WordPress Development Packages')
+@section('meta_description', 'Professional WordPress websites built for your business — 3 clear packages with upfront pricing. AI-assisted development, premium theme included. Contact our team to get started.')
 
-/* ── Header ─────────────────────────────────────────────── */
-.site-header {
-  background: linear-gradient(135deg, var(--header-from) 0%, var(--header-to) 100%);
-  padding: 3.5rem max(1.5rem, 5vw) 4.5rem;
-  text-align: center;
-  position: relative;
-  overflow: hidden;
-}
-.site-header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 60% 60% at 70% 40%, rgba(129,140,248,.18) 0%, transparent 70%);
-  pointer-events: none;
-}
-.header-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  font-size: .72rem;
-  font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: #a5b4fc;
-  background: rgba(165,180,252,.12);
-  border: 1px solid rgba(165,180,252,.22);
-  border-radius: 999px;
-  padding: .3rem .9rem;
-  margin-bottom: 1.25rem;
-}
-.header-eyebrow svg { width: 12px; height: 12px; }
-.site-header h1 {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(1.75rem, 4vw, 2.75rem);
-  font-weight: 700;
-  color: #fff;
-  text-wrap: balance;
-  line-height: 1.2;
-  margin-bottom: .75rem;
-}
-.site-header p {
-  font-size: 1rem;
-  color: #c7d2fe;
-  max-width: 36ch;
-  margin: 0 auto;
-  line-height: 1.6;
-}
+@section('content')
+@php
+$salesBase = 'https://wa.me/917688855600?text=';
 
-/* ── Main ───────────────────────────────────────────────── */
-.main {
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 0 max(1rem, 3vw) 4rem;
-  margin-top: -2.5rem;
-}
+$plans = [
+    [
+        'tier'     => 'Starter',
+        'name'     => 'Basic WordPress Site',
+        'price'    => '₹5,000',
+        'tagline'  => 'Perfect for personal sites, small businesses and landing pages.',
+        'popular'  => false,
+        'features' => [
+            'Up to 5 pages',
+            'Free / starter premium theme',
+            'Mobile-responsive design',
+            'Contact form setup',
+            'Basic on-page SEO',
+            'Plugin installation & configuration',
+            'Google Analytics integration',
+        ],
+        'not_included' => [
+            'Custom design or child theme',
+            'Blog or news section',
+            'WooCommerce / ecommerce',
+        ],
+        'delivery' => '1–2 weeks',
+        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the WordPress Starter package (₹5,000). Please share more details.'),
+    ],
+    [
+        'tier'     => 'Standard',
+        'name'     => 'Business WordPress Site',
+        'price'    => '₹10,000',
+        'tagline'  => 'Full-featured site for growing businesses and service providers.',
+        'popular'  => true,
+        'features' => [
+            'Up to 15 pages',
+            'Premium theme included (Astra Pro / GeneratePress)',
+            'Custom design & child theme',
+            'Blog or news section',
+            'Advanced on-page SEO',
+            'Speed & performance optimisation',
+            'Contact & inquiry forms',
+            'WhatsApp / social media integration',
+            'Google Analytics + Search Console setup',
+        ],
+        'not_included' => [
+            'Custom theme built from scratch',
+            'Membership or booking system',
+        ],
+        'delivery' => '2–3 weeks',
+        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the WordPress Standard package (₹10,000). Please share more details.'),
+    ],
+    [
+        'tier'     => 'Advanced',
+        'name'     => 'Custom WordPress Project',
+        'price'    => '₹20,000',
+        'tagline'  => 'Complex builds — ecommerce, portals, booking and custom functionality.',
+        'popular'  => false,
+        'features' => [
+            'Unlimited pages',
+            'Premium theme + custom child theme',
+            'WooCommerce or ecommerce store',
+            'Membership or booking system',
+            'Advanced plugin integrations',
+            'Performance & security hardening',
+            'Custom admin panel features',
+            'Admin walkthrough & training session',
+        ],
+        'not_included' => [
+            'Ongoing monthly maintenance',
+            'Post-launch content updates',
+        ],
+        'delivery' => '4–6 weeks',
+        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the WordPress Advanced package (₹20,000). Please share more details.'),
+    ],
+];
 
-/* ── Grid ───────────────────────────────────────────────── */
-.plan-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-}
-@media (max-width: 720px) {
-  .plan-grid { grid-template-columns: 1fr; }
-}
+$themeInfo = [
+    ['Astra Pro', 'Lightweight, fast and compatible with every page builder. Used on 2M+ WordPress sites worldwide.'],
+    ['GeneratePress', 'Speed-focused, accessibility-ready theme. Ideal for clean, professional business sites.'],
+    ['Divi / Elementor Pro', 'Visual drag-and-drop builder for clients who want to edit pages themselves after handover.'],
+];
 
-/* ── Card ───────────────────────────────────────────────── */
-.plan-card {
-  background: var(--surface);
-  border: 1.5px solid var(--border);
-  border-radius: 16px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
-  transition: box-shadow .2s, transform .2s;
-  position: relative;
-}
-.plan-card:hover {
-  box-shadow: 0 4px 24px rgba(79,70,229,.12), 0 1px 4px rgba(0,0,0,.08);
-  transform: translateY(-2px);
-}
-.plan-card--popular {
-  border-color: var(--gold-border);
-  box-shadow: 0 4px 32px rgba(217,119,6,.14), 0 1px 4px rgba(0,0,0,.08);
-}
-.plan-card--popular:hover {
-  box-shadow: 0 8px 40px rgba(217,119,6,.22), 0 2px 8px rgba(0,0,0,.1);
-}
+$benefits = [
+    ['spark',    'AI-Assisted Development',  'We use AI tools throughout the build — faster delivery, fewer errors, and clean code — without cutting corners on quality.'],
+    ['rocket',   'Live in Weeks, Not Months', 'A Starter site ships in 1–2 weeks. We follow a milestone-based process so you always know where your project stands.'],
+    ['shield',   'Secure & Up to Date',       'Plugins, themes and WordPress core are updated and security-hardened before handover. No insecure defaults.'],
+    ['headset',  'You Control Everything',    'We hand over the admin login with a walkthrough. Your site — your content, your data — no lock-in.'],
+];
 
-/* ── Popular badge ──────────────────────────────────────── */
-.popular-badge {
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  background: linear-gradient(90deg, var(--gold) 0%, #f59e0b 100%);
-  color: #fff;
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  text-align: center;
-  padding: .4rem .5rem;
-}
+$faq = [
+    ['Do I need to pay for a theme separately?',
+     'For the Standard and Advanced packages, a premium theme licence (Astra Pro or GeneratePress, ~₹3,000–5,000/year) is included in the project price. For the Starter package we use a free or freemium theme — no extra cost.'],
+    ['Do I need to buy hosting separately?',
+     'Yes. Hosting is not included in the development price. We recommend SiteGround, Hostinger or Bluehost India (₹150–400/month). We can help you set it up as part of the project.'],
+    ['Will I be able to edit the site myself after handover?',
+     'Yes. All sites are built with an intuitive admin panel. We also provide a short walkthrough session so you can add pages, posts and products on your own.'],
+    ['Is the price fixed or just a starting point?',
+     'The prices listed are starting points for typical scope. Final price is confirmed in a written quote before any work begins — nothing is charged until you agree.'],
+    ['What if I need ongoing maintenance after the project?',
+     'We offer a separate Website Maintenance service for monthly updates, backups and small changes. Ask our team for details when you contact us.'],
+    ['How do you use AI in development?',
+     'We use AI coding assistants (like Claude Code and Cursor) to build faster and spot issues early. The result is clean, well-structured code — the same quality as traditional development but delivered in less time.'],
+];
+@endphp
 
-/* ── Card head ──────────────────────────────────────────── */
-.card-head {
-  padding: 1.5rem 1.5rem 1rem;
-}
-.plan-card--popular .card-head { padding-top: 2.6rem; }
-.tier-label {
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: .5rem;
-}
-.plan-card--popular .tier-label { color: var(--gold); }
-.plan-name {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--fg);
-  margin-bottom: .3rem;
-}
-.plan-tagline {
-  font-size: .82rem;
-  color: var(--fg-muted);
-  line-height: 1.5;
-}
-
-/* ── Price ──────────────────────────────────────────────── */
-.card-price {
-  padding: .75rem 1.5rem 1rem;
-  border-bottom: 1px solid var(--border);
-}
-.price-row {
-  display: flex;
-  align-items: baseline;
-  gap: .3rem;
-}
-.price-currency {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--fg-muted);
-  line-height: 1;
-  align-self: flex-start;
-  margin-top: .35rem;
-}
-.price-amount {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 2.4rem;
-  font-weight: 700;
-  color: var(--fg);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.plan-card--popular .price-amount { color: var(--gold); }
-.price-note {
-  font-size: .75rem;
-  color: var(--fg-subtle);
-  margin-top: .3rem;
-}
-
-/* ── Features ───────────────────────────────────────────── */
-.card-body {
-  padding: 1.1rem 1.5rem;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-}
-.feature-label {
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  color: var(--fg-subtle);
-  margin-bottom: .5rem;
-}
-.feature-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-}
-.feature-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: .6rem;
-  font-size: .84rem;
-  color: var(--fg);
-  line-height: 1.45;
-}
-.feature-list li svg {
-  flex-shrink: 0;
-  margin-top: .15rem;
-  color: var(--success);
-}
-.feature-list--no li svg { color: var(--fg-subtle); }
-.feature-list--no li { color: var(--fg-muted); }
-
-/* ── CTA ────────────────────────────────────────────────── */
-.card-actions {
-  padding: 1.1rem 1.5rem 1.5rem;
-}
-.btn-contact {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  width: 100%;
-  padding: .8rem 1.25rem;
-  border-radius: 10px;
-  font-size: .875rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: opacity .15s, transform .15s;
-  cursor: pointer;
-  border: none;
-}
-.btn-contact:hover { opacity: .88; transform: translateY(-1px); }
-.btn-contact:active { transform: translateY(0); }
-.btn-contact--default {
-  background: var(--accent-bg);
-  color: var(--accent-fg);
-  border: 1.5px solid rgba(79,70,229,.2);
-}
-.btn-contact--popular {
-  background: linear-gradient(135deg, var(--gold) 0%, #f59e0b 100%);
-  color: #fff;
-  box-shadow: 0 2px 10px rgba(217,119,6,.3);
-}
-.btn-contact svg { width: 16px; height: 16px; }
-
-/* ── Footer note ────────────────────────────────────────── */
-.page-note {
-  margin-top: 2rem;
-  text-align: center;
-  font-size: .78rem;
-  color: var(--fg-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .4rem;
-}
-.page-note svg { width: 13px; height: 13px; opacity: .7; }
-</style>
-</head>
-<body>
-
-<!-- Header -->
-<header class="site-header">
-  <div class="header-eyebrow">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>
-    </svg>
-    DeveloperJet &middot; Internal Reference
-  </div>
-  <h1>WordPress Development Pricing</h1>
-  <p>Three packages — scope and final price agreed before work starts.</p>
-</header>
-
-<!-- Plans -->
-<main class="main">
-  <div class="plan-grid">
-
-    <!-- Starter -->
-    <div class="plan-card">
-      <div class="card-head">
-        <p class="tier-label">Starter</p>
-        <h2 class="plan-name">Basic WordPress Site</h2>
-        <p class="plan-tagline">Clean and functional — ideal for new businesses getting online.</p>
-      </div>
-      <div class="card-price">
-        <div class="price-row">
-          <span class="price-currency">₹</span>
-          <span class="price-amount">5,000</span>
+{{-- Hero --}}
+<section class="dj-page-hero" aria-labelledby="wp-plan-title">
+    <div class="dj-container">
+        <div class="dj-page-hero__inner">
+            <p class="dj-eyebrow"><span class="dj-eyebrow__icon"><x-icon name="globe" :size="16" /></span>Digital services · WordPress</p>
+            <h1 id="wp-plan-title">WordPress Development Packages</h1>
+            <p class="dj-lede">Professional WordPress websites built for your business — from simple landing pages to full ecommerce stores. Three clear packages, upfront pricing, and no work starts until you agree a quote.</p>
+            <div class="dj-actions">
+                <a class="dj-btn dj-btn--primary dj-btn--lg" href="#packages">View packages <x-icon name="arrow-right" :size="18" /></a>
+                <a class="dj-btn dj-btn--secondary dj-btn--lg" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I am interested in WordPress development. Please share more details.') }}" target="_blank" rel="noopener noreferrer">WhatsApp us</a>
+            </div>
+            <div class="dj-badges">
+                <span class="dj-badge dj-badge--blue"><x-icon name="spark" :size="15" /> AI-assisted development</span>
+                <span class="dj-badge"><x-icon name="check" :size="15" /> Premium theme included</span>
+                <span class="dj-badge"><x-icon name="clock" :size="15" /> Delivered in 1–6 weeks</span>
+            </div>
         </div>
-        <p class="price-note">Starting from &middot; quote confirmed before work begins</p>
-      </div>
-      <div class="card-body">
-        <div>
-          <p class="feature-label">What's included</p>
-          <ul class="feature-list">
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Up to 5 pages
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Premium theme setup
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Mobile-responsive design
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Contact form
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Basic SEO setup
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Plugin installation &amp; config
-            </li>
-          </ul>
-        </div>
-        <div>
-          <p class="feature-label">Not included</p>
-          <ul class="feature-list feature-list--no">
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              Custom design or child theme
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              WooCommerce / ecommerce
-            </li>
-          </ul>
-        </div>
-      </div>
-      <div class="card-actions">
-        <a class="btn-contact btn-contact--default"
-           href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I am interested in the WordPress Starter package (₹5,000).') }}"
-           target="_blank" rel="noopener noreferrer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10.5H9l-5 4Z"/></svg>
-          Contact Sales
-        </a>
-      </div>
     </div>
+</section>
 
-    <!-- Standard (Popular) -->
-    <div class="plan-card plan-card--popular">
-      <div class="popular-badge">⭐ Most Popular</div>
-      <div class="card-head">
-        <p class="tier-label">Standard</p>
-        <h2 class="plan-name">Business WordPress Site</h2>
-        <p class="plan-tagline">Full-featured site for growing businesses and service providers.</p>
-      </div>
-      <div class="card-price">
-        <div class="price-row">
-          <span class="price-currency">₹</span>
-          <span class="price-amount">10,000</span>
+{{-- Plans --}}
+<section class="dj-section" id="packages" aria-labelledby="wp-plan-pkg-title">
+    <div class="dj-container">
+        <div class="dj-section-head">
+            <p class="dj-eyebrow">Packages</p>
+            <h2 id="wp-plan-pkg-title">Choose the right package for your business</h2>
+            <p class="dj-section-head__text">Prices are starting points — final scope and cost are confirmed in a written quote before any work begins.</p>
         </div>
-        <p class="price-note">Starting from &middot; quote confirmed before work begins</p>
-      </div>
-      <div class="card-body">
-        <div>
-          <p class="feature-label">What's included</p>
-          <ul class="feature-list">
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Up to 15 pages
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Custom design / child theme
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Blog or news section
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              On-page SEO
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Contact &amp; inquiry forms
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Speed optimisation
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Basic WooCommerce (optional)
-            </li>
-          </ul>
+        <div class="dj-plan-grid dj-plan-grid--3">
+            @foreach ($plans as $plan)
+                <article class="dj-plan{{ $plan['popular'] ? ' dj-plan--featured' : '' }}" aria-labelledby="wp-plan-{{ \Illuminate\Support\Str::slug($plan['name']) }}">
+                    @if ($plan['popular'])
+                        <p class="dj-plan__badge">Most Popular</p>
+                    @endif
+                    <header class="dj-plan__head">
+                        <p class="dj-plan__tier">{{ $plan['tier'] }}</p>
+                        <h3 class="dj-plan__name" id="wp-plan-{{ \Illuminate\Support\Str::slug($plan['name']) }}">{{ $plan['name'] }}</h3>
+                        <p class="dj-plan__desc">{{ $plan['tagline'] }}</p>
+                    </header>
+                    <div class="dj-plan__price">
+                        <p class="dj-plan__amount"><span class="price-amount">{{ $plan['price'] }}</span></p>
+                        <p class="dj-plan__billing">Starting from · quote confirmed before work starts</p>
+                        <p class="dj-plan__billing"><x-icon name="clock" :size="13" /> Delivery: {{ $plan['delivery'] }}</p>
+                    </div>
+                    <div class="dj-plan__body">
+                        <p class="dj-plan__label">What's included</p>
+                        <ul class="dj-plan__features">
+                            @foreach ($plan['features'] as $f)
+                                <li><x-icon name="check" :size="16" />{{ $f }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                    <div class="dj-plan__body">
+                        <p class="dj-plan__label">Not included</p>
+                        <ul class="dj-plan__features dj-plan__features--no">
+                            @foreach ($plan['not_included'] as $f)
+                                <li><x-icon name="x" :size="16" />{{ $f }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                    <div class="dj-plan__actions">
+                        <a class="plan-request" href="{{ $plan['sales'] }}" target="_blank" rel="noopener noreferrer">
+                            Get started <x-icon name="arrow-right" :size="16" />
+                        </a>
+                    </div>
+                </article>
+            @endforeach
         </div>
-        <div>
-          <p class="feature-label">Not included</p>
-          <ul class="feature-list feature-list--no">
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              Custom theme from scratch
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              Membership or booking system
-            </li>
-          </ul>
-        </div>
-      </div>
-      <div class="card-actions">
-        <a class="btn-contact btn-contact--popular"
-           href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I am interested in the WordPress Standard package (₹10,000).') }}"
-           target="_blank" rel="noopener noreferrer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10.5H9l-5 4Z"/></svg>
-          Contact Sales
-        </a>
-      </div>
+        <p class="dj-footnote"><x-icon name="info" :size="16" /> All prices are in Indian Rupees (₹) and exclude GST. Hosting and domain are not included — we can help you choose and set up both.</p>
     </div>
+</section>
 
-    <!-- Advanced -->
-    <div class="plan-card">
-      <div class="card-head">
-        <p class="tier-label">Advanced</p>
-        <h2 class="plan-name">Custom WordPress Project</h2>
-        <p class="plan-tagline">Complex requirements, portals and feature-rich WordPress builds.</p>
-      </div>
-      <div class="card-price">
-        <div class="price-row">
-          <span class="price-currency">₹</span>
-          <span class="price-amount">20,000</span>
+{{-- Theme section --}}
+<section class="dj-section dj-section--surface" aria-labelledby="wp-theme-title">
+    <div class="dj-container">
+        <div class="dj-section-head">
+            <p class="dj-eyebrow">Premium Themes</p>
+            <h2 id="wp-theme-title">What theme will your site use?</h2>
+            <p class="dj-section-head__text">Standard and Advanced packages include a premium theme licence. We pick the best fit for your project — you keep the licence after handover.</p>
         </div>
-        <p class="price-note">Starting from &middot; quote confirmed before work begins</p>
-      </div>
-      <div class="card-body">
-        <div>
-          <p class="feature-label">What's included</p>
-          <ul class="feature-list">
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Unlimited pages
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Custom theme development
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              WooCommerce / ecommerce
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Advanced plugin integrations
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Membership or booking system
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Performance &amp; security hardening
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              Admin training session
-            </li>
-          </ul>
+        <div class="dj-grid-3">
+            @foreach ($themeInfo as [$name, $desc])
+                <article class="dj-card">
+                    <span class="dj-card__icon"><x-icon name="browser" :size="22" /></span>
+                    <h3>{{ $name }}</h3>
+                    <p>{{ $desc }}</p>
+                </article>
+            @endforeach
         </div>
-        <div>
-          <p class="feature-label">Not included</p>
-          <ul class="feature-list feature-list--no">
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              Post-launch content updates
-            </li>
-            <li>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              Ongoing server management
-            </li>
-          </ul>
-        </div>
-      </div>
-      <div class="card-actions">
-        <a class="btn-contact btn-contact--default"
-           href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I am interested in the WordPress Advanced package (₹20,000).') }}"
-           target="_blank" rel="noopener noreferrer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10.5H9l-5 4Z"/></svg>
-          Contact Sales
-        </a>
-      </div>
+        <p class="dj-footnote" style="margin-top:1.5rem"><x-icon name="info" :size="16" /> Starter package uses a high-quality free theme (Astra, Neve or OceanWP) — no extra cost. Premium licences for Standard and Advanced packages (~₹3,000–5,000/year value) are included in the project price.</p>
     </div>
+</section>
 
-  </div>
+{{-- Why us --}}
+<section class="dj-section" aria-labelledby="wp-why-title">
+    <div class="dj-container">
+        <div class="dj-section-head dj-section-head--center">
+            <p class="dj-eyebrow">Why DeveloperJet</p>
+            <h2 id="wp-why-title">What you get with every project</h2>
+        </div>
+        <div class="dj-cap-grid">
+            @foreach ($benefits as [$icon, $title, $text])
+                <article class="dj-cap">
+                    <div class="dj-cap__top"><span class="dj-cap__icon"><x-icon :name="$icon" :size="20" /></span></div>
+                    <h3>{{ $title }}</h3>
+                    <p>{{ $text }}</p>
+                </article>
+            @endforeach
+        </div>
+    </div>
+</section>
 
-  <p class="page-note">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/></svg>
-    Internal reference only &middot; Prices are starting points; final scope and cost are confirmed in a written quote.
-  </p>
-</main>
+{{-- FAQ --}}
+<section class="dj-section dj-section--surface" aria-labelledby="wp-faq-title">
+    <div class="dj-container dj-faq-layout">
+        <div class="dj-faq-layout__aside">
+            <p class="dj-eyebrow">FAQ</p>
+            <h2 id="wp-faq-title">Common questions</h2>
+            <p class="dj-section-head__text">Still deciding? Talk to us on WhatsApp — we'll recommend the right package for your business in a few messages.</p>
+            <div class="dj-actions">
+                <a class="dj-btn dj-btn--primary" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I have a question about your WordPress development packages.') }}" target="_blank" rel="noopener noreferrer">
+                    <x-icon name="chat" :size="18" /> WhatsApp us
+                </a>
+                <a class="dj-btn dj-btn--secondary" href="{{ route('contact') }}">Contact form</a>
+            </div>
+        </div>
+        <div class="dj-faq">
+            @foreach ($faq as $i => [$q, $a])
+                <details class="dj-faq__item" @if ($i === 0) open @endif>
+                    <summary>{{ $q }} <x-icon name="chevron-down" :size="20" /></summary>
+                    <p>{{ $a }}</p>
+                </details>
+            @endforeach
+        </div>
+    </div>
+</section>
 
-</body>
-</html>
+<x-cta variant="services" primary-url="#packages" />
+@endsection

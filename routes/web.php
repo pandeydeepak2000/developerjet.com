@@ -66,6 +66,7 @@ Route::view('/services/mobile-app-development', 'pages.mobile-app-services')->na
 // Internal pricing references — not linked from public navigation
 Route::view('/web-dev-pricing', 'pages.web-dev-pricing')->name('web-dev-pricing');
 Route::view('/services/wordpress-plan', 'pages.wordpress-plan-pricing')->name('services.wordpress-plan');
+Route::view('/services/webdevelopment', 'pages.webdevelopment-pricing')->name('services.webdevelopment');
 
 // Professional services (database-driven)
 Route::get('/services/{page}', [ServicesController::class, 'show'])->whereIn('page', array_keys(ServicesController::PAGES))->name('services.show');
