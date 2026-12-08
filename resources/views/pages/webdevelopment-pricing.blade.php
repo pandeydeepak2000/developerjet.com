@@ -156,6 +156,8 @@ $faq = [
                 <article class="dj-plan{{ $plan['popular'] ? ' dj-plan--featured' : '' }}" aria-labelledby="wd-plan-{{ \Illuminate\Support\Str::slug($plan['name']) }}">
                     @if ($plan['popular'])
                         <p class="dj-plan__badge">Most Popular</p>
+                    @else
+                        <p class="dj-plan__badge" aria-hidden="true"></p>
                     @endif
                     <header class="dj-plan__head">
                         <p class="dj-plan__tier">{{ $plan['tier'] }}</p>
