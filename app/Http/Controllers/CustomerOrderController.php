@@ -8,6 +8,7 @@ use App\Services\OrderService;
 use App\Services\Payments\GatewayManager;
 use App\Services\Payments\GatewayUnavailableException;
 use App\Services\Payments\PaymentService;
+use App\Support\Analytics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -58,6 +59,8 @@ class CustomerOrderController extends Controller
             return redirect()->route('dashboard.orders.show', $order)->with('error', $e->getMessage());
         }
 
+        Analytics::purchase($order->refresh());
+
         return redirect()->route('dashboard.orders.show', $order)->with('success', 'Payment verified. Thank you!');
     }
 
@@ -71,6 +74,10 @@ class CustomerOrderController extends Controller
             $result = $payments->confirmReturn($order, $gateway, is_string($paymentId) && $paymentId !== '' ? $paymentId : null);
         } catch (OrderException|GatewayUnavailableException $e) {
             return redirect()->route('dashboard.orders.show', $order)->with('error', $e->getMessage());
+        }
+
+        if ($result === 'paid') {
+            Analytics::purchase($order->refresh());
         }
 
         return redirect()->route('dashboard.orders.show', $order)->with(...match ($result) {

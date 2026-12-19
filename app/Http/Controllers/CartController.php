@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Plan;
 use App\Services\CartService;
+use App\Support\Analytics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,8 @@ class CartController extends Controller
         } catch (InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        Analytics::addToCart($plan, $data['billing_interval']);
 
         return redirect()->route('cart.index')->with('status', "{$plan->name} added to your cart.");
     }

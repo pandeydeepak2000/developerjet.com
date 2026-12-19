@@ -4,6 +4,7 @@ Last updated: 2026-12-06. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
+- Full suite (2026-12-19, after SEO & conversion basics): 571 tests; 569 pass. The 2 failures are in `AgentHostingCatalogTest`, which still expects Aurora at ₹1,299 after commit b9e93da repriced it to ₹1,199 (test needs updating; not caused by the SEO work).
 - Full suite (2026-12-06, after AI connectors / MCP + public page): 560 passed (5779 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.
 - Production (cPanel) is deployed by the owner with `git merge origin/main`; live install over SSH is switched on (owner confirmed 2026-11-25). Nothing is deployed by AI sessions.
@@ -40,11 +41,13 @@ Legend: **Live** = built, tested and used in production. **Built** = code + auto
 | Exports | Built | CSV only (9 types), allow-listed columns. No XLSX |
 | AI connectors (MCP server) | Built | `/mcp` Streamable HTTP for Claude, ChatGPT, Cline, Claude Code; per-customer tokens (hash only, shown once), scopes (read-only default, ticket writes opt-in), rate limits, IP allow-list, request log, admin oversight. Verified with the official MCP SDK client against an isolated QA copy; not yet tried from a real claude.ai / ChatGPT / Cline install on production |
 | Help centre (`/docs`) | Built | Markdown articles from `database/seeders/docs/`, ranked search, upgrade-safe seeder |
+| SEO & conversion basics (2026-12-19) | Built | `partials/seo-head`: canonical on `https://developerjet.com` (`SEO_CANONICAL_ROOT`), noindex for cart/checkout/auth/thank-you/internal pricing pages (`config/seo.php`), Open Graph/Twitter cards with `images/og-default.png` (1200×630), JSON-LD Organization+WebSite (home), BreadcrumbList (inner pages), Product/Offer (published INR plan prices only), FAQPage built from the visible `dj-faq__item` blocks (`AddFaqSchema` middleware). robots.txt blocks account paths. Floating WhatsApp button with product-specific message (hidden at checkout); footer phone/WhatsApp, plus email/address/GSTIN once set in Admin → Settings. dataLayer events: `add_to_cart`, `begin_checkout`, `purchase` (once per order; checkout paid, Razorpay verify, hosted return), `sign_up`, `generate_lead`, `whatsapp_click`/`phone_click`/`email_click`. GA4, Clarity, Meta Pixel and Ads tags are configured inside GTM, not in code. Tests: `SeoAndConversionTest`; browser-checked on an isolated QA copy (desktop + 390px). Not verified on production yet |
 | Backups, monitoring | Not built | Backups are the customer's responsibility (self-hosted); no app-level DB backup |
 
 ## Pending and blocked
 
 **Owner decisions**
+- SEO checklist (2026-12-19) items that need owner data: GSTIN/address/billing email (Admin → Settings), social profile URLs (`SEO_SOCIAL_LINKS`), delivery time per plan, refund/guarantee badge wording, Docker VPS bandwidth, AI Complete Bundle price vs "quoted", waitlist vs cart for Claude Code; Search Console/Bing verification, GTM tags (GA4, Clarity, Meta Pixel, Ads) and HTTPS/www redirect (Cloudflare/cPanel) are done outside the code.
 - Claude Code plan prices; quarterly and half-yearly prices.
 - Confirm with ModelGo that reselling API keys is allowed before selling AI All-Access at scale.
 - n8n Sustainable Use License restricts paid resale: the owner accepted this risk (2026-11-25).

@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     @include('partials.google-tag')
+    @include('partials.analytics-events')
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0B1736">
     <meta name="robots" content="noindex, nofollow">

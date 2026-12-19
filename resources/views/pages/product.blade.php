@@ -13,7 +13,32 @@
         $stepIcons = ['card', 'clock', 'user', 'settings', 'rocket', 'check'];
         $productName = $matrix['products'][$slug]['name'] ?? $page['title'];
         $productIcon = $matrix['products'][$slug]['icon'] ?? 'server';
+        // Product/Offer JSON-LD: only plans with a published monthly price from the catalogue (never pending plans).
+        $schemaOffers = $plans->filter(fn ($p) => $p->is_purchasable && $p->hasPublishedPrice())->values()
+            ->map(fn ($p) => [
+                '@type' => 'Offer',
+                'name' => $p->name,
+                'price' => number_format($p->priceFor('monthly') / 100, 2, '.', ''),
+                'priceCurrency' => 'INR',
+                'description' => 'Per month, excluding GST.',
+                'availability' => 'https://schema.org/InStock',
+                'url' => config('seo.canonical_root').'/'.trim(request()->path(), '/'),
+            ])->all();
     @endphp
+
+    @if ($schemaOffers)
+        @push('head')
+            <script type="application/ld+json">{!! json_encode([
+                '@context' => 'https://schema.org',
+                '@type' => 'Product',
+                'name' => $productName,
+                'description' => $page['summary'],
+                'brand' => ['@type' => 'Brand', 'name' => config('seo.site_name')],
+                'image' => config('seo.canonical_root').'/'.config('seo.og_image'),
+                'offers' => $schemaOffers,
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+        @endpush
+    @endif
 
     {{-- 1. Hero --}}
     <section class="dj-phero" aria-labelledby="product-title">

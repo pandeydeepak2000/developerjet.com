@@ -6,6 +6,7 @@ use App\Models\AutomationRequest;
 use App\Models\Plan;
 use App\Rules\ValidPhone;
 use App\Services\AutomationLeadService;
+use App\Support\Analytics;
 use App\Support\SafeText;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
@@ -105,6 +106,10 @@ class BusinessAutomationController extends Controller
             'plan_id' => $plan,
             'redacted' => $redacted,
         ], $request->user(), $token, $request->ip());
+
+        if (! $duplicate) {
+            Analytics::queue('generate_lead', ['form' => 'business_automation']);
+        }
 
         return redirect()->route('business-automation.thanks')->with('lead_confirmation', [
             'reference' => $lead->reference,

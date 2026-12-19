@@ -1,4 +1,13 @@
 User-agent: *
-Disallow:
+Disallow: /cart
+Disallow: /checkout
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /email/
+Disallow: /dashboard
+Disallow: /webhooks/
+Disallow: /mcp
 
 Sitemap: https://developerjet.com/sitemap.xml

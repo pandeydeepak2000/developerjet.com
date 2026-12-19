@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Rules\ValidPhone;
 use App\Services\OtpService;
+use App\Support\Analytics;
 use App\Support\BusinessAccount;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
@@ -55,6 +56,7 @@ class RegisterController extends Controller
 
         Auth::login($user); // fires Login event -> guest cart merge
         $request->session()->regenerate();
+        Analytics::queue('sign_up', ['method' => 'email']);
 
         $status = $otp->issueWithStatus($user, $request->ip());
 

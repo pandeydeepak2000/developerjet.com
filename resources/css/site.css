@@ -485,6 +485,28 @@ body.dj-drawer-open { overflow: hidden; }
 .dj-footer__brand img { display: block; width: auto; height: 44px; border-radius: 8px; }
 .dj-footer__brand p { max-width: 340px; margin-top: 18px !important; line-height: 1.6; }
 .dj-footer__brand .dj-footer__cta { margin-top: 18px; }
+.dj-footer__contact { display: grid; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; font-size: .9375rem; }
+.dj-footer__contact li { display: flex; align-items: flex-start; gap: 8px; }
+.dj-footer__contact .dj-icon { flex: none; margin-top: 3px; opacity: .8; }
+.dj-footer__contact span { white-space: pre-line; }
+.dj-footer__gst { opacity: .85; }
+
+/* Floating WhatsApp button: below the header (50) and mobile drawer (59/60) so an open menu always covers it. */
+.dj-wa-float {
+    position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 45;
+    display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px 0 14px; border-radius: 999px;
+    background: #0B7A4B; color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 10px 28px rgba(11, 23, 54, .28);
+    transition: transform .15s ease, background-color .15s ease;
+}
+.dj-wa-float:hover { background: #096640; color: #fff; transform: translateY(-2px); }
+.dj-wa-float:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #0B7A4B; }
+@media (max-width: 640px) {
+    .dj-wa-float { width: 56px; height: 56px; padding: 0; justify-content: center; }
+    .dj-wa-float__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .dj-wa-float { transition: none; } .dj-wa-float:hover { transform: none; } }
+@media print { .dj-wa-float { display: none; } }
+.dj-footer__bottom { padding-bottom: 72px; } /* keep the legal links clear of the floating WhatsApp button */
 .dj-footer__col h2 { margin: 0 0 16px !important; color: #fff !important; font-family: var(--dj-font) !important; font-size: .875rem !important; font-weight: 700; letter-spacing: .08em !important; text-transform: uppercase; }
 .dj-footer__col ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .dj-footer a { color: var(--dj-on-dark); text-decoration: none; }

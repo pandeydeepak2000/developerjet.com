@@ -13,6 +13,7 @@ use App\Services\Payments\GatewayManager;
 use App\Services\Payments\HostedCheckoutGateway;
 use App\Services\TaxService;
 use App\Services\WalletService;
+use App\Support\Analytics;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,9 @@ class CheckoutController extends Controller
 
         // One token per checkout page load: a double-click or resubmit maps to the same order.
         $request->session()->put('checkout_token', Str::uuid()->toString());
+
+        Analytics::beginCheckout((int) $summary['total_minor'], collect($summary['lines'])
+            ->map(fn ($l) => Analytics::item($l['plan'], $l['interval'], $l['price_minor']))->values()->all());
 
         $wallet = $wallets->walletFor($request->user());
         $walletPricing = $summary['unavailable'] === 0 ? $orders->computeLines($summary, true) : null;
@@ -88,6 +92,9 @@ class CheckoutController extends Controller
         $request->session()->forget('checkout_token');
 
         $paid = $order->status !== 'pending_payment';
+        if ($paid) {
+            Analytics::purchase($order);
+        }
         // An online gateway the customer picked (and admin has enabled); otherwise the order page offers the choices.
         $method = $data['payment_method'] ?? null;
         $online = $method !== null && $method !== 'wallet' && isset($gateways->available()[$method]);

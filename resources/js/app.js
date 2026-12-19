@@ -932,3 +932,22 @@ if (rebootWatch) {
     };
     setTimeout(check, 10000);
 }
+
+// Conversion clicks for Google Tag Manager (SEO/conversion checklist, 2026-12-19). GA4/Ads/Meta tags are set up in
+// GTM on these events. Only the link type and where it sat on the page are sent, never the number or address.
+document.addEventListener('click', (event) => {
+    const link = event.target.closest?.('a[href]');
+    if (!link) return;
+    const href = link.getAttribute('href') || '';
+    const type = /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(href) ? 'whatsapp_click'
+        : /^tel:/i.test(href) ? 'phone_click'
+        : /^mailto:/i.test(href) ? 'email_click'
+        : null;
+    if (!type) return;
+    const location = link.hasAttribute('data-wa-float') ? 'floating_button'
+        : link.closest('footer') ? 'footer'
+        : link.closest('header, .dj-drawer') ? 'header'
+        : 'content';
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ event: type, link_location: location, page_path: window.location.pathname });
+});

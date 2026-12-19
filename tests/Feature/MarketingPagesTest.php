@@ -99,7 +99,7 @@ class MarketingPagesTest extends TestCase
 
         $this->assertSame(3, substr_count($content, 'data-plan-card'));
         $this->assertSame(3, substr_count($content, 'class="plan-get-started"'));
-        $this->assertStringNotContainsString('>+91 76888 55600<', $content);
+        $this->assertStringNotContainsString('>+91 76888 55600<', strstr($content, '<footer', true), 'No sales phone in the page body (the site footer lists it since 2026-12-19).');
         $this->assertStringNotContainsString('Call sales', $content);
         $this->assertStringNotContainsString('WhatsApp <span', $content);
     }
@@ -144,7 +144,7 @@ class MarketingPagesTest extends TestCase
 
         $this->assertSame(3, substr_count($content, 'data-plan-card'));
         $this->assertSame(3, substr_count($content, 'class="plan-get-started"'));
-        $this->assertStringNotContainsString('>+91 76888 55600<', $content);
+        $this->assertStringNotContainsString('>+91 76888 55600<', strstr($content, '<footer', true), 'No sales phone in the page body (the site footer lists it since 2026-12-19).');
         $this->assertStringNotContainsString('Call sales', $content);
         $this->assertStringNotContainsString('WhatsApp <span', $content);
     }
