@@ -103,7 +103,7 @@ class AiAllAccessTest extends TestCase
         $this->assertStringContainsString('type="password" value="'.self::KEY.'"', $page->getContent());
 
         // Other customers never see it.
-        $this->actingAs($this->customer(), 'web')->get(route('dashboard.services.show', $service))->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->get(route('dashboard.services.show', $service))->assertNotFound();
     }
 
     public function test_key_can_be_replaced_and_access_suspended_by_staff_only(): void

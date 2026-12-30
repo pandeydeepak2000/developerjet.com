@@ -54,8 +54,8 @@ class CustomerDashboardCompletenessTest extends TestCase
 
         $other = $this->customer();
         $this->actingAs($other, 'web')->get('/dashboard/payments')->assertOk()->assertDontSee($order->number);
-        $this->get('/dashboard/orders/'.$order->id)->assertForbidden();
-        $this->get('/dashboard/invoices/'.$invoice->id.'/pdf')->assertForbidden();
+        $this->get('/dashboard/orders/'.$order->id)->assertNotFound();
+        $this->get('/dashboard/invoices/'.$invoice->id.'/pdf')->assertNotFound();
     }
 
     public function test_staff_accounts_see_a_link_to_the_staff_portal_not_the_admin_area(): void

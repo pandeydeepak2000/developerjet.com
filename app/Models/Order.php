@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\OrderException;
+use App\Support\ActivationGuard;
+use App\Support\OrderStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,12 +13,29 @@ class Order extends Model
 {
     protected $guarded = [];
 
+    /** Payment first → accepted → active. Enforced on every save, whoever makes the change (see ActivationGuard). */
+    protected static function booted(): void
+    {
+        static::saving(function (Order $order) {
+            if ($order->isDirty('status') && in_array($order->status, [OrderStatus::PAID, OrderStatus::AWAITING_PROVISIONING], true) && ! $order->paid_at) {
+                throw new OrderException('Order '.$order->number.' has no verified payment.', $order->id);
+            }
+            if ($order->isDirty('accepted_at') && $order->accepted_at && ! $order->moneyReceived()) {
+                throw new OrderException('Order '.$order->number.' has no verified payment, so it cannot be accepted.', $order->id);
+            }
+            if ($order->isDirty('status') && in_array($order->status, [OrderStatus::PROVISIONING, OrderStatus::ACTIVE], true)) {
+                ActivationGuard::assertOrder($order);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'snapshot' => 'array',
             'customer_snapshot' => 'array',
             'paid_at' => 'datetime',
+            'accepted_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
     }
@@ -53,6 +73,18 @@ class Order extends Model
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);
+    }
+
+    public function accepter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'accepted_by');
+    }
+
+    /** Verified money is in hand: paid, and neither cancelled nor refunded. */
+    public function moneyReceived(): bool
+    {
+        return $this->paid_at !== null
+            && ! in_array($this->status, [OrderStatus::DRAFT, OrderStatus::PENDING_PAYMENT, OrderStatus::CANCELLED, OrderStatus::REFUNDED], true);
     }
 
     public function payableMinor(): int

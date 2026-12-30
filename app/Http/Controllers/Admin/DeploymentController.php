@@ -216,6 +216,16 @@ class DeploymentController extends Controller
      */
     private function afterSave(Request $request, Service $service, string $saved): RedirectResponse
     {
+        // Paid + automatic plan + server assigned: accepted by itself and built, no extra click.
+        if ($request->user()->hasPermission('deployments.deploy') && $service->fresh()->order?->status !== 'failed') {
+            try {
+                if ($deployment = $this->deployments->autoBuild($service, $request->user())) {
+                    return redirect()->route('admin.deployments.show', $deployment)->with('success', $saved.' Install started — follow it in the terminal below.');
+                }
+            } catch (OrderException $e) {
+                return $this->orderError($e, $saved);
+            }
+        }
         if (! $request->boolean('deploy_now')) {
             return back()->with('success', $saved.' Next: press ▶ Deploy in step 2 to install.');
         }
@@ -240,7 +250,7 @@ class DeploymentController extends Controller
             }
             $deployment = $this->deployments->deploy($service->fresh('order', 'server', 'plan.resourceProfile'), $request->user(), 'live');
         } catch (OrderException $e) {
-            return back()->with('success', $saved)->with('error', 'Saved, but the install did not start: '.$e->getMessage());
+            return $this->orderError($e, $saved, 'Saved, but the install did not start: ');
         }
 
         return redirect()->route('admin.deployments.show', $deployment)->with('success', $saved.' Install started — follow it in the terminal below.');
@@ -254,7 +264,7 @@ class DeploymentController extends Controller
         try {
             $this->deployments->resetSetup($service, $request->user());
         } catch (OrderException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->orderError($e);
         }
 
         return back()->with('success', 'Setup reset. Start again from step 1.');
@@ -276,7 +286,7 @@ class DeploymentController extends Controller
             $first = $service->status !== 'active';
             $this->deployments->deliverAccess($service, $request->user(), $data);
         } catch (OrderException $e) {
-            return back()->withInput($request->except('api_key'))->with('error', $e->getMessage());
+            return $this->orderError($e)->withInput($request->except('api_key'));
         }
 
         return back()->with('success', $first ? 'API access delivered. The customer has been emailed and sees the key in their dashboard.' : 'API access updated.');
@@ -288,7 +298,11 @@ class DeploymentController extends Controller
         abort_unless($request->user()->hasPermission('deployments.deploy') && $request->user()->hasPermission('servers.edit'), 403);
         abort_unless($service->kind === 'ai_access' && in_array($service->status, ['active', 'suspended'], true), 404);
         $to = $service->status === 'active' ? 'suspended' : 'active';
-        $service->update(['status' => $to]);
+        try {
+            $service->update(['status' => $to]);
+        } catch (OrderException $e) {
+            return $this->orderError($e);
+        }
         Audit::log('service.ai_access_'.($to === 'active' ? 'unsuspended' : 'suspended'), $service, [], $request->user()->id);
 
         return back()->with('success', $to === 'suspended'
@@ -316,7 +330,7 @@ class DeploymentController extends Controller
         try {
             $result = $actions->run($service, $action, $request->user());
         } catch (OrderException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->orderError($e);
         }
 
         $message = match (true) {
@@ -351,7 +365,7 @@ class DeploymentController extends Controller
         try {
             $deployment = $actions->reinstall($service, $request->user());
         } catch (OrderException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->orderError($e);
         }
 
         return redirect()->route('admin.deployments.show', $deployment)->with('success', 'Old app and data deleted. The fresh install is running below.');
@@ -365,7 +379,7 @@ class DeploymentController extends Controller
         try {
             $this->deployments->markDelivered($service, $request->user());
         } catch (OrderException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->orderError($e);
         }
 
         return back()->with('success', 'Delivered. The customer has been emailed and can see the IP and root login in their dashboard.');
@@ -417,10 +431,10 @@ class DeploymentController extends Controller
         try {
             $this->deployments->assign($service, Server::findOrFail($data['server_id']), $request->user(), $confirmed);
         } catch (OrderException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->orderError($e);
         }
 
-        return back()->with('success', 'Server assigned after compatibility validation.');
+        return $this->afterSave($request, $service, 'Server assigned after compatibility validation.');
     }
 
     public function deploy(Request $request, Service $service): RedirectResponse
@@ -439,7 +453,7 @@ class DeploymentController extends Controller
             }
             $deployment = $this->deployments->deploy($service->fresh('order', 'server', 'plan.resourceProfile'), $request->user(), $mode);
         } catch (OrderException $e) {
-            return back()->with('error', $e->getMessage());
+            return $this->orderError($e);
         }
 
         // A test run is instant and needs no background worker: run it now (the queued job skips it afterwards).

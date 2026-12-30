@@ -325,6 +325,28 @@ class OrderService
         return $order;
     }
 
+    /**
+     * Accept a paid order so it can be set up. Staff press Accept; `$actor` is null when an automatic plan accepts
+     * itself (server assigned) or for renewals. Safe to repeat.
+     */
+    public function accept(Order $order, ?User $actor, string $note = 'Order accepted.'): Order
+    {
+        return DB::transaction(function () use ($order, $actor, $note) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->moneyReceived()) {
+                throw new OrderException('Order '.$locked->number.' has no verified payment, so it cannot be accepted.', $locked->id);
+            }
+            if ($locked->accepted_at) {
+                return $locked;
+            }
+            $locked->update(['accepted_at' => now(), 'accepted_by' => $actor?->id]);
+            $this->event($locked, 'accepted', null, null, $note, $actor?->id);
+            Audit::log('order.accepted', $locked, ['automatic' => $actor === null], $actor?->id);
+
+            return $locked;
+        });
+    }
+
     /** Create the purchased service/project records (inside the markPaid transaction). */
     private function fulfil(Order $order): void
     {
@@ -411,6 +433,8 @@ class OrderService
     private function applyRenewal(Order $order, int $subscriptionId): void
     {
         app(SubscriptionService::class)->applyRenewalPayment($order, $subscriptionId);
+
+        $this->accept($order, null, 'Renewal accepted automatically.');
 
         // Nothing to provision for a renewal: walk the order to Active through valid transitions.
         foreach ([S::PROVISIONING, S::ACTIVE] as $to) {

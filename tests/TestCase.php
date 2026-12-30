@@ -3,12 +3,21 @@
 namespace Tests;
 
 use App\Models\User;
+use App\Services\Provisioning\RemoteTransport;
 use App\Support\StaffSecurity;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Tests\Concerns\BlockedTransport;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** No test may ever open a real SSH connection: tests that need a server bind FakeTransport themselves. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->app->instance(RemoteTransport::class, new BlockedTransport);
+    }
+
     /**
      * The admin area uses a separate `staff` guard. For convenience `actingAs($staffUser)` (no guard given)
      * signs the account in on both guards with a current staff session epoch, exactly as a completed staff-portal

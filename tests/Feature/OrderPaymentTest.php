@@ -306,10 +306,10 @@ class OrderPaymentTest extends TestCase
         $invoice = Invoice::firstOrFail();
         $other = $this->customer();
 
-        $this->actingAs($other)->get(route('dashboard.orders.show', $order))->assertForbidden();
-        $this->get(route('dashboard.invoices.download', $invoice))->assertForbidden();
-        $this->delete(route('dashboard.orders.cancel', $order))->assertForbidden();
-        $this->post(route('dashboard.orders.verify', [$order, 'razorpay']), [])->assertForbidden();
+        $this->actingAs($other)->get(route('dashboard.orders.show', $order))->assertNotFound();
+        $this->get(route('dashboard.invoices.download', $invoice))->assertNotFound();
+        $this->delete(route('dashboard.orders.cancel', $order))->assertNotFound();
+        $this->post(route('dashboard.orders.verify', [$order, 'razorpay']), [])->assertNotFound();
         $this->actingAs($owner)->get(route('dashboard.invoices.download', $invoice))->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 

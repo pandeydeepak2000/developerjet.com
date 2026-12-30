@@ -80,7 +80,7 @@
             {{-- Messages float top-right so they are seen wherever the page is scrolled (success hides itself). --}}
             <div class="admin-toasts" aria-live="polite">
                 @if (session('success'))<div class="flash flash-success" data-toast data-autohide><span>{{ session('success') }}</span><button type="button" aria-label="Close" data-toast-close>&times;</button></div>@endif
-                @if (session('error'))<div class="flash flash-error" role="alert" data-toast><span>{{ session('error') }}</span><button type="button" aria-label="Close" data-toast-close>&times;</button></div>@endif
+                @if (session('error'))<div class="flash flash-error" role="alert" data-toast><span>{{ session('error') }} @if (session('error_order'))<a class="admin-strong-link" href="{{ route('admin.orders.show', session('error_order')) }}">Open the order</a>@endif</span><button type="button" aria-label="Close" data-toast-close>&times;</button></div>@endif
                 @if ($errors->any())<div class="flash flash-error" role="alert" data-toast><span>{{ $errors->first() }}</span><button type="button" aria-label="Close" data-toast-close>&times;</button></div>@endif
             </div>
             <nav class="dj-crumbs" aria-label="Breadcrumb"><a href="{{ route('admin.dashboard') }}">Admin</a>@if ($current && $current['label'] !== 'Dashboard')<span aria-hidden="true">/</span><a href="{{ $current['href'] }}">{{ $current['label'] }}</a>@endif<span aria-hidden="true">/</span><span aria-current="page">@yield('title', 'Admin')</span></nav>

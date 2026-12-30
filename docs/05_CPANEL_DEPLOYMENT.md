@@ -113,7 +113,15 @@ The web server must serve `public/`, not the project root. Two options:
 
 1. **Preferred** — in cPanel → Domains, set the domain's document root to `/home/USER/developerjet.com/public`.
 2. **Fallback** — keep the docroot at the project root and use a root `.htaccess` that rewrites everything into
-   `public/`. Never move or copy `.env` into `public/`.
+   `public/`. Never move or copy `.env` into `public/`. A ready example with the private folders blocked is in
+   `deploy/root.htaccess.example`; it is not used by the site until you copy it yourself.
+
+**cPanel writes its own PHP lines** (`# php -- BEGIN cPanel-generated handler` … `AddHandler application/x-httpd-ea-php82`)
+into the `.htaccess` of the docroot. Never delete them: without them the site can run on the wrong PHP version or show
+PHP source. If `git status` lists `public/.htaccess` as changed, leave that change alone and do not run `git checkout` on it.
+
+Plain `http://` requests are sent to `https://` by the application in production (`FORCE_HTTPS`, on by default when
+`APP_ENV=production`).
 
 Verify: `https://yourdomain.com/up` should return a healthy response, and `https://yourdomain.com/.env`
 must return **404 or 403**. If `.env` is downloadable, stop and fix the docroot immediately.

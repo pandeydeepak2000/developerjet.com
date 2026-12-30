@@ -48,7 +48,6 @@ class CustomerVpsPanelTest extends TestCase
 
         $this->actingAs($this->staff('admin'))->post(route('admin.services.setup', $service), ['ip_address' => '203.0.113.140', 'ssh_password' => self::PASSWORD,
             'assigned_domain' => 'vps1.developerjet.com', 'vcpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40])->assertSessionHas('success');
-        $this->post(route('admin.services.delivered', $service))->assertSessionHas('success');
 
         return $service->fresh();
     }
@@ -82,7 +81,7 @@ class CustomerVpsPanelTest extends TestCase
         $this->assertSame(1, collect($this->t->commands)->filter(fn ($c) => $c === $stats)->count());
 
         // Owner only.
-        $this->actingAs($this->customer(), 'web')->getJson(route('dashboard.services.stats', $service))->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->getJson(route('dashboard.services.stats', $service))->assertNotFound();
     }
 
     public function test_unreachable_server_gives_a_friendly_message(): void
@@ -125,7 +124,7 @@ class CustomerVpsPanelTest extends TestCase
         $this->get(route('dashboard.services.show', $service))->assertSee('type="password" value="'.$new.'"', false);
 
         // Other customers cannot reset it.
-        $this->actingAs($this->customer(), 'web')->post(route('dashboard.services.root-password', $service))->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->post(route('dashboard.services.root-password', $service))->assertNotFound();
     }
 
     public function test_customer_sets_their_own_root_password_safely(): void
@@ -185,8 +184,8 @@ class CustomerVpsPanelTest extends TestCase
 
     public function test_customer_reinstall_needs_typed_confirmation_then_wipes_and_reinstalls(): void
     {
-        Queue::fake();
         $service = $this->delivered();
+        Queue::fake();
         $wipe = RecipeRegistry::script('n8n/wipe');
 
         $this->actingAs($service->user, 'web')->post(route('dashboard.services.reinstall', $service), ['confirm' => 'reinstall'])->assertSessionHasErrors('confirm');
@@ -200,7 +199,7 @@ class CustomerVpsPanelTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'service.reinstall_started']);
 
         // Another customer can never reinstall it.
-        $this->actingAs($this->customer(), 'web')->post(route('dashboard.services.reinstall', $service), ['confirm' => 'REINSTALL'])->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->post(route('dashboard.services.reinstall', $service), ['confirm' => 'REINSTALL'])->assertNotFound();
     }
 
     public function test_parser_ignores_unknown_keys_and_bad_values(): void

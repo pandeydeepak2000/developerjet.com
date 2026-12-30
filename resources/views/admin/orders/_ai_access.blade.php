@@ -36,7 +36,7 @@
         </dl>
     @endif
 
-    @if ($canDeliver && $service->order && \App\Support\OrderStatus::isPaidState($service->order->status))
+    @if ($canDeliver && $service->order && \App\Support\ActivationGuard::reason($service->order) === null)
         <form method="POST" action="{{ route('admin.services.access', $service) }}" class="admin-form admin-setup-form dj-step-card" data-submit-once="Saving…" autocomplete="off">@csrf
             <h3><span class="admin-step-num">{{ $delivered ? '↻' : '2' }}</span> {{ $delivered ? 'Replace key or URL' : 'Deliver API access' }}</h3>
             <div class="admin-form-grid">

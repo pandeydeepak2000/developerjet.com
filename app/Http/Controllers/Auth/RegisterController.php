@@ -8,11 +8,11 @@ use App\Rules\ValidPhone;
 use App\Services\OtpService;
 use App\Support\Analytics;
 use App\Support\BusinessAccount;
+use App\Support\PasswordRules;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class RegisterController extends Controller
@@ -36,7 +36,7 @@ class RegisterController extends Controller
             'email' => ['required', 'string', 'email:rfc', 'max:190', 'unique:users,email'],
             'phone_country' => ['required', 'string', 'in:'.implode(',', array_keys(config('phone.countries')))],
             'phone' => ['required', 'string', 'max:24', new ValidPhone],
-            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+            'password' => ['required', 'confirmed', PasswordRules::customer()],
         ] + BusinessAccount::rules($isBusiness), BusinessAccount::messages());
 
         $user = User::create([

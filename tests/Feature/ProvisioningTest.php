@@ -304,8 +304,8 @@ class ProvisioningTest extends TestCase
         $this->get(route('dashboard.services.show', $service))->assertOk()->assertDontSee('sk-VERY-SECRET-KEY')->assertSee('Add your AI API key')->assertSee('Plan &amp; billing', false);
         $this->assertArrayNotHasKey('ai_api_key', $service->fresh()->toArray());
 
-        $this->actingAs($this->customer())->get(route('dashboard.services.show', $service))->assertForbidden();
-        $this->post(route('dashboard.services.ai', $service), ['ai_provider' => 'openai', 'ai_api_key' => 'sk-12345678'])->assertForbidden();
+        $this->actingAs($this->customer())->get(route('dashboard.services.show', $service))->assertNotFound();
+        $this->post(route('dashboard.services.ai', $service), ['ai_provider' => 'openai', 'ai_api_key' => 'sk-12345678'])->assertNotFound();
     }
 
     public function test_skipping_ai_config_marks_configuration_incomplete(): void

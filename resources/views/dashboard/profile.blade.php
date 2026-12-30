@@ -44,11 +44,11 @@
             @error('current_password', 'password')<p class="field-error">{{ $message }}</p>@enderror
 
             <label for="new-password">New password</label>
-            <input id="new-password" type="password" name="password" autocomplete="new-password" required minlength="8" placeholder="8+ characters, letters and numbers" @error('password', 'password') aria-invalid="true" @enderror>
+            <input id="new-password" type="password" name="password" autocomplete="new-password" required minlength="12" placeholder="{{ \App\Support\PasswordRules::HINT }}" @error('password', 'password') aria-invalid="true" @enderror>
             @error('password', 'password')<p class="field-error">{{ $message }}</p>@enderror
 
             <label for="new-password-confirm">Confirm new password</label>
-            <input id="new-password-confirm" type="password" name="password_confirmation" autocomplete="new-password" required minlength="8">
+            <input id="new-password-confirm" type="password" name="password_confirmation" autocomplete="new-password" required minlength="12">
 
             <div><button class="button-primary" type="submit">Change password</button></div>
         </form>

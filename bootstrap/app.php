@@ -5,12 +5,16 @@ use App\Http\Middleware\BlockWritesWhileImpersonating;
 use App\Http\Middleware\ConfirmStaffAccess;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureStaff;
+use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\ResolveStaffPortal;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\VerifyRecaptcha;
+use App\Services\OrderException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -34,7 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $host ? ['^'.preg_quote($host, '/').'$'] : [];
             });
         }
+        $middleware->prepend(ForceHttps::class);
         $middleware->alias([
+            'recaptcha' => VerifyRecaptcha::class,
             'staff' => EnsureStaff::class,
             'permission' => RequirePermission::class,
             'staff.portal' => ResolveStaffPortal::class,
@@ -50,6 +56,20 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // A business rule stopped the action (e.g. order not paid or not accepted): explain it instead of a 500 page.
+        $exceptions->render(function (OrderException $e, Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage())->with('error_order', $e->orderId);
+        });
         // Never flash secrets back into the session when a form fails validation.
-        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'ai_api_key', 'setup']);
+        $exceptions->dontFlash([
+            'current_password', 'password', 'password_confirmation', 'ai_api_key', 'setup', 'secret', 'api_key', 'code',
+            'ssh_password', 'ssh_credential', 'root_password', 'root_password_confirmation', 'g-recaptcha-response',
+            // Secret fields of Admin → Settings (SecurityRulesTest checks that none is missing).
+            'gateway__razorpay__key_secret', 'gateway__razorpay__webhook_secret', 'gateway__dodo__api_key', 'gateway__dodo__webhook_secret',
+            'telegram__bot_token', 'smtp__password', 'security__recaptcha__secret_key',
+        ]);
     })->create();

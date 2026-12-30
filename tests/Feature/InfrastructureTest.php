@@ -589,7 +589,7 @@ class InfrastructureTest extends TestCase
             ->assertSee('type="password" value="TOPSECRETKEY"', false)->assertDontSee('DesiVPS')->assertDontSee('Awaiting VPS assignment');
 
         // Customer isolation.
-        $this->actingAs($this->customer())->get(route('dashboard.services.show', $service))->assertForbidden();
+        $this->actingAs($this->customer())->get(route('dashboard.services.show', $service))->assertNotFound();
     }
 
     public function test_customer_panel_before_assignment_says_awaiting_vps_assignment_and_hides_ip(): void

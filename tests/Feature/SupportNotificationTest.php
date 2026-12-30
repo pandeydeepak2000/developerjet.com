@@ -67,9 +67,9 @@ class SupportNotificationTest extends TestCase
         $ticket = Ticket::firstOrFail();
         $other = $this->customer();
 
-        $this->actingAs($other)->get(route('dashboard.tickets.show', $ticket))->assertForbidden();
-        $this->post(route('dashboard.tickets.reply', $ticket), ['body' => 'hi'])->assertForbidden();
-        $this->post(route('dashboard.tickets.close', $ticket))->assertForbidden();
+        $this->actingAs($other)->get(route('dashboard.tickets.show', $ticket))->assertNotFound();
+        $this->post(route('dashboard.tickets.reply', $ticket), ['body' => 'hi'])->assertNotFound();
+        $this->post(route('dashboard.tickets.close', $ticket))->assertNotFound();
         $this->get(route('dashboard.tickets'))->assertDontSee($ticket->number);
     }
 

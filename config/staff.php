@@ -19,7 +19,7 @@ return [
         'webhooks', 'test', 'default', 'null', 'undefined', 'wp-admin', 'cpanel', 'whm', 'whmcs',
     ],
 
-    // Super Admin accounts must enrol an authenticator app before using the admin area.
+    // All staff accounts must enrol an authenticator app before using the admin area.
     // Disabled only in the automated test environment (phpunit.xml); dedicated tests turn it on.
     'enforce_privileged_mfa' => (bool) env('STAFF_ENFORCE_PRIVILEGED_MFA', true),
 

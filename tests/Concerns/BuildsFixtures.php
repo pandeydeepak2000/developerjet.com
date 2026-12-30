@@ -7,6 +7,7 @@ use App\Models\Plan;
 use App\Models\Role;
 use App\Models\Server;
 use App\Models\User;
+use App\Services\OrderService;
 use App\Support\Setting;
 use Database\Seeders\AiAccessSeeder;
 use Database\Seeders\CatalogSeeder;
@@ -21,6 +22,9 @@ trait BuildsFixtures
     protected array $razorpayPayments = [];
 
     protected int $serverCounter = 0;
+
+    /** Most tests start from a paid order that staff already accepted; OrderAcceptanceTest switches this off. */
+    protected bool $acceptPaidOrders = true;
 
     protected function bootFixtures(): void
     {
@@ -75,7 +79,9 @@ trait BuildsFixtures
         $this->post('/cart', ['plan' => $slug, 'billing_interval' => 'monthly']);
         $this->withSession(['checkout_token' => $token])->post('/checkout', ['accept_terms' => 1] + $extra);
 
-        return Order::where('user_id', $user->id)->latest('id')->firstOrFail();
+        $order = Order::where('user_id', $user->id)->latest('id')->firstOrFail();
+
+        return $this->acceptPaidOrders && $order->moneyReceived() ? app(OrderService::class)->accept($order, null) : $order;
     }
 
     protected function server(array $attrs = []): Server

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Totp;
-use App\Support\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsFixtures;
 use Tests\TestCase;
@@ -104,13 +103,13 @@ class StaffMfaTest extends TestCase
 
     public function test_enforcement_redirects_unenrolled_staff_to_security_page(): void
     {
-        Setting::set('security.require_staff_mfa', '1');
-        $staff = $this->staff();
+        config(['staff.enforce_privileged_mfa' => true]);
+        $staff = $this->staff('admin');
 
         $this->actingAs($staff)->get('/admin')->assertRedirect(route('admin.security'));
         $this->get('/admin/security')->assertOk()->assertSee('requires two-factor');
 
-        Setting::set('security.require_staff_mfa', '0');
+        config(['staff.enforce_privileged_mfa' => false]);
         $this->get('/admin')->assertOk();
     }
 

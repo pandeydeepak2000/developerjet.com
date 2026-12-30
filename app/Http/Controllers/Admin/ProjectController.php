@@ -158,7 +158,12 @@ class ProjectController extends Controller
     {
         $this->can($request, 'view');
         $this->find($request, $project);
-        abort_unless(in_array($attachment->attachable_type, [(new Milestone)->getMorphClass(), (new Project)->getMorphClass()], true), 404);
+        // The file must belong to this very project, not just to any project (staff may only see their own).
+        abort_unless(match ($attachment->attachable_type) {
+            (new Milestone)->getMorphClass() => $project->milestones()->whereKey($attachment->attachable_id)->exists(),
+            (new Project)->getMorphClass() => (int) $attachment->attachable_id === $project->id,
+            default => false,
+        }, 404);
 
         return Storage::disk('local')->download($attachment->path, $attachment->original_name);
     }

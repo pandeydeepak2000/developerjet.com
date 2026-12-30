@@ -79,8 +79,8 @@ class MailDeliveryTest extends TestCase
             'email' => 'asha-log@example.com',
             'phone_country' => '+91',
             'phone' => '98765 43210',
-            'password' => 'Secret123',
-            'password_confirmation' => 'Secret123',
+            'password' => 'Secret-1234567',
+            'password_confirmation' => 'Secret-1234567',
         ])->assertRedirect(route('verification.notice'))
             ->assertSessionHas('error')
             ->assertSessionMissing('status');

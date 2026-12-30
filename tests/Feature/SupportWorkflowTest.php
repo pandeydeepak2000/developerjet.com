@@ -116,7 +116,7 @@ class SupportWorkflowTest extends TestCase
         $this->assertSame('answered', $ticket->fresh()->status);
 
         $this->actingAs($customer, 'web')->get('/dashboard/tickets/'.$ticket->id)->assertOk()->assertSee('Public answer')->assertDontSee('Internal only')->assertDontSee('First staff response');
-        $this->actingAs($this->customer(), 'web')->get('/dashboard/tickets/'.$ticket->id)->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->get('/dashboard/tickets/'.$ticket->id)->assertNotFound();
     }
 
     public function test_dedicated_reply_permission_works_without_edit(): void

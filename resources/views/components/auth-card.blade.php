@@ -59,7 +59,7 @@
             @include('partials.phone-field', ['idPrefix' => 'register', 'value' => null])
             <label for="register-password">Create a password</label>
             <div class="password-wrapper">
-                <input id="register-password" type="password" name="password" autocomplete="new-password" required minlength="8" placeholder="8+ characters, letters and numbers" @error('password') aria-invalid="true" aria-describedby="err-password" @enderror>
+                <input id="register-password" type="password" name="password" autocomplete="new-password" required minlength="12" placeholder="{{ \App\Support\PasswordRules::HINT }}" @error('password') aria-invalid="true" aria-describedby="err-password" @enderror>
                 <button type="button" class="password-toggle" data-password-toggle="register-password" aria-label="Show password">
                     <x-icon name="eye" size="18" />
                 </button>
@@ -68,12 +68,13 @@
 
             <label for="register-password-confirm">Confirm password</label>
             <div class="password-wrapper">
-                <input id="register-password-confirm" type="password" name="password_confirmation" autocomplete="new-password" required minlength="8">
+                <input id="register-password-confirm" type="password" name="password_confirmation" autocomplete="new-password" required minlength="12">
                 <button type="button" class="password-toggle" data-password-toggle="register-password-confirm" aria-label="Show password">
                     <x-icon name="eye" size="18" />
                 </button>
             </div>
 
+            <x-recaptcha />
             <button class="auth-submit" type="submit"><span class="btn-label">Create account</span><span class="btn-spinner" aria-hidden="true"></span></button>
             <p class="auth-terms">By creating an account you agree to our <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms</a> and <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         </form>
@@ -87,6 +88,7 @@
             <label for="reset-email">Email address</label>
             <input id="reset-email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required @error('email') aria-invalid="true" aria-describedby="err-email" @enderror>
             @error('email')<p class="field-error" id="err-email">{{ $message }}</p>@enderror
+            <x-recaptcha />
             <button class="auth-submit" type="submit"><span class="btn-label">Send reset link</span><span class="btn-spinner" aria-hidden="true"></span></button>
         </form>
         <a class="auth-secondary-action" href="https://wa.me/917688855600?text={{ $supportMessage }}" target="_blank" rel="noopener noreferrer">Need help? Message Sales on WhatsApp <span aria-hidden="true">↗</span></a>
@@ -103,7 +105,7 @@
             @error('email')<p class="field-error">{{ $message }}</p>@enderror
             <label for="rp-password">New password</label>
             <div class="password-wrapper">
-                <input id="rp-password" type="password" name="password" autocomplete="new-password" required minlength="8">
+                <input id="rp-password" type="password" name="password" autocomplete="new-password" required minlength="12">
                 <button type="button" class="password-toggle" data-password-toggle="rp-password" aria-label="Show password">
                     <x-icon name="eye" size="18" />
                 </button>
@@ -111,11 +113,12 @@
             @error('password')<p class="field-error">{{ $message }}</p>@enderror
             <label for="rp-password-confirm">Confirm new password</label>
             <div class="password-wrapper">
-                <input id="rp-password-confirm" type="password" name="password_confirmation" autocomplete="new-password" required minlength="8">
+                <input id="rp-password-confirm" type="password" name="password_confirmation" autocomplete="new-password" required minlength="12">
                 <button type="button" class="password-toggle" data-password-toggle="rp-password-confirm" aria-label="Show password">
                     <x-icon name="eye" size="18" />
                 </button>
             </div>
+            <x-recaptcha />
             <button class="auth-submit" type="submit"><span class="btn-label">Reset password</span><span class="btn-spinner" aria-hidden="true"></span></button>
         </form>
     @elseif ($mode === 'verify')
@@ -154,6 +157,7 @@
                 </button>
             </div>
             <label class="auth-remember"><input type="checkbox" name="remember" value="1"> Keep me signed in</label>
+            <x-recaptcha />
             <button class="auth-submit" type="submit"><span class="btn-label">Log in</span><span class="btn-spinner" aria-hidden="true"></span></button>
         </form>
         <p class="auth-switch">New to DeveloperJet? <a href="{{ route('register') }}">Create an account</a></p>

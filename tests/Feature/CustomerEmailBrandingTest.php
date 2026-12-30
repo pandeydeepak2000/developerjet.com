@@ -58,15 +58,15 @@ class CustomerEmailBrandingTest extends TestCase
         Notification::assertNotSentTo($user, ResetPassword::class, fn ($n) => ! $n instanceof CustomerResetPassword);
 
         $this->get('/reset-password/'.$token.'?email=asha@example.com')->assertOk()->assertSee('value="asha@example.com"', false);
-        $this->post('/reset-password', ['token' => $token, 'email' => 'asha@example.com', 'password' => 'NewSecret456', 'password_confirmation' => 'NewSecret456'])
+        $this->post('/reset-password', ['token' => $token, 'email' => 'asha@example.com', 'password' => 'New-Secret-45678', 'password_confirmation' => 'New-Secret-45678'])
             ->assertRedirect(route('login'))->assertSessionHas('status', 'Your password has been reset. You can now sign in.');
 
-        $this->post('/login', ['email' => 'asha@example.com', 'password' => 'NewSecret456'])->assertRedirect();
+        $this->post('/login', ['email' => 'asha@example.com', 'password' => 'New-Secret-45678'])->assertRedirect();
         $this->assertAuthenticatedAs($user->fresh());
 
         // A used token cannot be used again.
         $this->post('/logout');
-        $this->post('/reset-password', ['token' => $token, 'email' => 'asha@example.com', 'password' => 'Another789x', 'password_confirmation' => 'Another789x'])
+        $this->post('/reset-password', ['token' => $token, 'email' => 'asha@example.com', 'password' => 'Another-789-xyz', 'password_confirmation' => 'Another-789-xyz'])
             ->assertSessionHasErrors(['email' => 'This reset link is invalid or has expired.']);
     }
 

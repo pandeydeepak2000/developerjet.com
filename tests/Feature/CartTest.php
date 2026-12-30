@@ -96,10 +96,10 @@ class CartTest extends TestCase
 
     public function test_guest_cart_merges_after_login(): void
     {
-        $user = User::factory()->create(['password' => 'Secret123']);
+        $user = User::factory()->create(['password' => 'Secret-1234567']);
         $this->add('hermes-cli-launch');
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'Secret123']);
+        $this->post('/login', ['email' => $user->email, 'password' => 'Secret-1234567']);
 
         $cart = Cart::where('user_id', $user->id)->first();
         $this->assertNotNull($cart);
@@ -109,13 +109,13 @@ class CartTest extends TestCase
 
     public function test_merge_does_not_duplicate_existing_user_items(): void
     {
-        $user = User::factory()->create(['password' => 'Secret123']);
+        $user = User::factory()->create(['password' => 'Secret-1234567']);
         $userCart = Cart::create(['user_id' => $user->id]);
         $userCart->items()->create(['plan_id' => Plan::where('slug', 'n8n-grow')->first()->id, 'billing_interval' => 'yearly']);
 
         $this->add('n8n-grow');
         $this->add('n8n-launch');
-        $this->post('/login', ['email' => $user->email, 'password' => 'Secret123']);
+        $this->post('/login', ['email' => $user->email, 'password' => 'Secret-1234567']);
 
         $items = $userCart->fresh()->items;
         $this->assertCount(2, $items);
@@ -124,11 +124,11 @@ class CartTest extends TestCase
 
     public function test_guest_checkout_redirects_to_login_then_back_to_checkout_with_cart(): void
     {
-        $user = User::factory()->create(['password' => 'Secret123']);
+        $user = User::factory()->create(['password' => 'Secret-1234567']);
         $this->add('hermes-cli-grow');
 
         $this->get('/checkout')->assertRedirect(route('login'));
-        $this->post('/login', ['email' => $user->email, 'password' => 'Secret123'])->assertRedirect(route('checkout'));
+        $this->post('/login', ['email' => $user->email, 'password' => 'Secret-1234567'])->assertRedirect(route('checkout'));
 
         $this->get('/checkout')->assertOk()->assertSee('Grow')->assertSee('Pricing pending approval')->assertSee('Order unavailable');
     }
@@ -139,7 +139,7 @@ class CartTest extends TestCase
         $this->add('n8n-scale');
         $this->get('/checkout')->assertRedirect(route('login'));
 
-        $this->post('/register', ['name' => 'New User', 'email' => 'new@example.com', 'phone_country' => '+91', 'phone' => '9123456789', 'password' => 'Secret123', 'password_confirmation' => 'Secret123'])
+        $this->post('/register', ['name' => 'New User', 'email' => 'new@example.com', 'phone_country' => '+91', 'phone' => '9123456789', 'password' => 'Secret-1234567', 'password_confirmation' => 'Secret-1234567'])
             ->assertRedirect(route('verification.notice'));
 
         // Unverified: still blocked from checkout.

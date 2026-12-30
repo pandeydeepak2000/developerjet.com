@@ -1,0 +1,16 @@
+# ONLY for hosting where the domain's document root is the project folder instead of its public/ folder.
+# Preferred: point the document root at public/ (docs/05_CPANEL_DEPLOYMENT.md, section 3); then this file is not needed.
+# Copy to <project>/.htaccess and keep any "cPanel-generated handler" PHP lines that are already there.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Private files and folders never open from the web (.well-known stays open for SSL certificates).
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+    RewriteRule ^(app|bootstrap|config|database|deploy|resources|routes|scripts|storage|tests|vendor|node_modules)(/|$) - [F,L]
+    RewriteRule ^docs/.*\.(md|pdf|png|svg|html)$ - [F,L]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|[^/]+\.(md|pdf|sql|sqlite|log|sh|zip|bak))$ - [F,L]
+
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

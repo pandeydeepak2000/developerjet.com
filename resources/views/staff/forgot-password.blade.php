@@ -7,6 +7,7 @@
         @csrf
         <label>Email<input type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username" maxlength="190"></label>
         @error('email')<p class="admin-error" role="alert">{{ $message }}</p>@enderror
+        <x-recaptcha />
         <button class="admin-btn" type="submit">Send reset link</button>
     </form>
     <p class="muted small"><a href="{{ \App\Support\StaffPortal::url('login') }}">Back to sign in</a></p>

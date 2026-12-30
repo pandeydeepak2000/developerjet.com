@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ActivationGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +14,16 @@ class Service extends Model
 
     /** Secrets never leave the model through serialization. */
     protected $hidden = ['ai_api_key'];
+
+    /** A service can only become active for a paid and accepted order, whoever makes the change. */
+    protected static function booted(): void
+    {
+        static::saving(function (Service $service) {
+            if ($service->status === 'active' && $service->isDirty('status')) {
+                ActivationGuard::assertService($service);
+            }
+        });
+    }
 
     protected function casts(): array
     {

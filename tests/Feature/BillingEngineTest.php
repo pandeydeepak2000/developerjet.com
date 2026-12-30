@@ -137,6 +137,7 @@ class BillingEngineTest extends TestCase
 
     public function test_invoice_is_issued_seven_days_before_due_and_timing_is_configurable(): void
     {
+        $this->travelTo(now()->setTime(12, 0)); // "+7 days +1 hour" must stay on the same calendar day
         [, , $sub] = $this->subscribed();
         $sub->update(['next_due_at' => now()->addDays(8)]);
         app(RenewalService::class)->run();
@@ -534,7 +535,7 @@ class BillingEngineTest extends TestCase
         $this->post('/cart', ['plan' => $plan->slug, 'billing_interval' => $interval])->assertRedirect();
         $this->withSession(['checkout_token' => 'tok-'.uniqid()])->post('/checkout', ['accept_terms' => 1, 'use_wallet' => 1]);
 
-        return [$user, Order::where('user_id', $user->id)->latest('id')->firstOrFail()];
+        return [$user, app(OrderService::class)->accept(Order::where('user_id', $user->id)->latest('id')->firstOrFail(), null)];
     }
 
     /** @return array{0: User, 1: Service, 2: Subscription} */

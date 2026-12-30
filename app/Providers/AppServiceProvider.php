@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (config('app.force_https')) {
+            URL::forceScheme('https');
+        }
+
         // Admin capability (Phase 1 gate, retained).
         Gate::define('manage-catalog', fn (User $user) => $user->isAdmin() || $user->hasPermission('plans.edit'));
 
@@ -54,6 +59,12 @@ class AppServiceProvider extends ServiceProvider
         // route, so a group-wide 240/min limit would also consume the 10/min budget of sensitive routes. A named
         // limiter keeps its own counter.
         RateLimiter::for('staff-area', fn (Request $request) => Limit::perMinute(240)->by('staff-area|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        // Sign-in, sign-up, codes, resets and checkout: each has its own counter (never shared with other routes).
+        foreach (['login' => 10, 'register' => 6, 'password-reset' => 5, 'otp' => 10, 'otp-resend' => 6, 'staff-login' => 20, 'checkout' => 20] as $name => $perMinute) {
+            RateLimiter::for($name, fn (Request $request) => Limit::perMinute($perMinute)
+                ->by($name.'|'.$request->route()?->getName().'|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        }
 
         // Public Business Automation form: per IP (burst + hourly) and per submitted email address.
         RateLimiter::for('automation-requests', fn (Request $request) => [

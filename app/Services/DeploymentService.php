@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\RunDeployment;
 use App\Models\Deployment;
+use App\Models\Project;
 use App\Models\ResourceProfile;
 use App\Models\Server;
 use App\Models\Service;
@@ -13,6 +14,7 @@ use App\Services\Provisioning\PlacementPlanner;
 use App\Services\Provisioning\ProvisioningWorker;
 use App\Services\Provisioning\RecipeRegistry;
 use App\Services\Provisioning\SshWorker;
+use App\Support\ActivationGuard;
 use App\Support\Audit;
 use App\Support\OrderStatus as S;
 use App\Support\Setting;
@@ -39,10 +41,8 @@ class DeploymentService
         if (! $service->server_id) {
             throw new OrderException('Add the server (IP and root password) first.');
         }
-        $order = $service->order;
-        if (! $order || ! S::isPaidState($order->status)) {
-            throw new OrderException('The order has no verified payment.');
-        }
+        $order = $service->order ?? throw new OrderException('The order has no verified payment.');
+        ActivationGuard::assertOrder($order);
         if (! in_array($order->status, [S::AWAITING_PROVISIONING, S::PROVISIONING], true)) {
             throw new OrderException('The order is not awaiting setup (status: '.S::label($order->status).').');
         }
@@ -78,10 +78,8 @@ class DeploymentService
         if ($service->kind !== 'ai_access') {
             throw new OrderException('This is not an AI All-Access service.');
         }
-        $order = $service->order;
-        if (! $order || ! S::isPaidState($order->status)) {
-            throw new OrderException('The order has no verified payment.');
-        }
+        $order = $service->order ?? throw new OrderException('The order has no verified payment.');
+        ActivationGuard::assertOrder($order);
         $first = in_array($service->status, ['pending_provisioning', 'failed'], true);
         if ($first && empty($data['api_key'])) {
             throw new OrderException('Paste the API key to deliver.');
@@ -127,8 +125,8 @@ class DeploymentService
             throw new OrderException('Only services awaiting provisioning can be assigned a server.');
         }
 
-        if ($service->order && ! S::isPaidState($service->order->status)) {
-            throw new OrderException('The order has no verified payment.');
+        if ($service->order && ! $service->order->moneyReceived()) {
+            throw new OrderException('The order has no verified payment.', $service->order->id);
         }
 
         $requirement = $service->plan?->resourceProfile;
@@ -247,8 +245,11 @@ class DeploymentService
         if (! $service->server_id) {
             return 'Assign a server first.';
         }
-        if (! $service->order || ! S::isPaidState($service->order->status)) {
+        if (! $service->order) {
             return 'The order has no verified payment.';
+        }
+        if ($reason = ActivationGuard::reason($service->order)) {
+            return $reason;
         }
         if (! in_array($service->status, ['pending_provisioning', 'failed'], true)) {
             return 'This service is already delivered.';
@@ -281,6 +282,48 @@ class DeploymentService
         return null;
     }
 
+    /** An "automatic plan": DeveloperJet can install it by itself (live install on, installer approved, every step reviewed). */
+    public function isAutomatic(Service $service): bool
+    {
+        $registry = app(RecipeRegistry::class);
+
+        return config('provisioning.live_enabled') && $this->worker()->isLive()
+            && $registry->recipe($service->kind) !== null && $registry->gateOpen($service->kind)
+            && collect($registry->steps($service->kind))->every(fn ($step) => $registry->approved($step, $service->kind));
+    }
+
+    /**
+     * Paid + automatic plan + server assigned: the order is accepted by itself and the build starts. Returns null when
+     * this is not an automatic plan, something is still missing (e.g. the app address), or the order also contains
+     * manual work — then staff press Accept.
+     */
+    public function autoBuild(Service $service, User $actor): ?Deployment
+    {
+        $service = $service->fresh(['order.services', 'server', 'plan.resourceProfile']);
+        $order = $service->order;
+        if (! $order || ! $service->server_id || ! $order->moneyReceived() || ! $this->isAutomatic($service)) {
+            return null;
+        }
+        if ($order->accepted_at === null) {
+            $manual = Project::where('order_id', $order->id)->exists() || $order->services->contains(fn (Service $s) => ! $this->isAutomatic($s));
+            if ($manual) {
+                return null;
+            }
+            // Check everything else first, so an order is not accepted for a build that cannot start.
+            $probe = clone $order;
+            $probe->accepted_at = now();
+            $ready = clone $service;
+            $ready->setRelation('order', $probe);
+            if ($this->blockedReason($ready, 'live') !== null) {
+                return null;
+            }
+            app(OrderService::class)->accept($order, null, 'Accepted automatically: paid and a server is assigned.');
+            $service = $service->fresh(['order', 'server', 'plan.resourceProfile']);
+        }
+
+        return $this->blockedReason($service, 'live') === null ? $this->deploy($service, $actor, 'live') : null;
+    }
+
     /** The assigned server is "assigned" to this very service, so re-check capacity only. */
     private function serverForCheck(Service $service): Server
     {
@@ -296,7 +339,7 @@ class DeploymentService
     public function deploy(Service $service, User $actor, string $mode = 'dry_run'): Deployment
     {
         if ($reason = $this->blockedReason($service, $mode)) {
-            throw new OrderException($reason);
+            throw new OrderException($reason, $service->order && ActivationGuard::reason($service->order) ? $service->order->id : null);
         }
 
         $recipe = config('provisioning.recipes.'.$service->kind);
@@ -349,6 +392,14 @@ class DeploymentService
         $service = $deployment->service()->with('order.user', 'server', 'plan.resourceProfile')->first();
         $live = $deployment->mode === 'live';
         $label = $live ? '' : ' (DRY RUN)';
+
+        // The order may have been refunded or cancelled while this deployment waited in the queue.
+        if ($blocked = ActivationGuard::reason($service->order()->firstOrFail())) {
+            $deployment->update(['status' => 'failed', 'finished_at' => now(), 'error_summary' => mb_substr($blocked, 0, 250)]);
+            $service->server?->update(['deployment_status' => 'none']);
+
+            return $deployment->fresh();
+        }
 
         $deployment->update(['status' => 'preflight', 'started_at' => now()]);
         $service->server->update(['deployment_status' => 'running']);

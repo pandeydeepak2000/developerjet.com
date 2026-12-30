@@ -310,7 +310,8 @@
                 </label>
                 @error('consent')<p class="field-error">{{ $message }}</p>@enderror
 
-                <button class="dj-btn dj-btn--primary dj-btn--lg dj-ba-submit" type="submit"><span class="btn-label">Submit requirements</span><span class="btn-spinner" aria-hidden="true"></span></button>
+                <x-recaptcha />
+                        <button class="dj-btn dj-btn--primary dj-btn--lg dj-ba-submit" type="submit"><span class="btn-label">Submit requirements</span><span class="btn-spinner" aria-hidden="true"></span></button>
                 <p class="dj-muted small">Submitting does not create an order or charge anything.</p>
             </form>
         </div>

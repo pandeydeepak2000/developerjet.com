@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\MailDeliveryService;
+use App\Services\Recaptcha;
 use App\Services\TaxService;
 use App\Support\Audit;
 use App\Support\Setting;
@@ -120,8 +121,9 @@ class SettingsController extends Controller
                 ['support.auto_escalate_on_breach', 'Escalate tickets automatically when an SLA target is missed', 'checkbox', 'nullable|boolean'],
                 ['support.email_assignee', 'Email staff when a ticket is assigned to them', 'checkbox', 'nullable|boolean'],
             ]],
-            'security' => ['title' => 'Staff security', 'note' => 'Staff can enrol an authenticator app at Admin → My security. When enforcement is on, staff without it are redirected there until they enrol.', 'fields' => [
-                ['security.require_staff_mfa', 'Require two-factor authentication for all staff', 'checkbox', 'nullable|boolean'],
+            'security' => ['title' => 'reCAPTCHA keys', 'note' => 'Google reCAPTCHA v2 ("I am not a robot") for client login, staff login, sign-up, password reset and the Business Automation form. Create a v2 "Checkbox" key pair for your domain at google.com/recaptcha/admin, save both keys, then run the test above: it switches on only after the test passes. If sign-in ever stops working because of it, run "php artisan recaptcha:off" on the server. Two-step login is always required for every staff account.', 'fields' => [
+                ['security.recaptcha.site_key', 'Site key', 'text', 'nullable|string|max:100|regex:/^[A-Za-z0-9_-]+$/'],
+                ['security.recaptcha.secret_key', 'Secret key', 'secret', 'nullable|string|max:100|regex:/^[A-Za-z0-9_-]+$/'],
             ]],
             'provisioning' => ['title' => 'Provisioning & gating', 'fields' => [
                 ['provisioning.mode', 'Provisioning mode', 'select', 'nullable|in:manual,automatic', ['manual' => 'Manual assignment (only deployable mode)', 'automatic' => 'Automatic (blocked: no verified provider)'], 'manual'],
@@ -140,7 +142,7 @@ class SettingsController extends Controller
         'billing' => ['Billing & renewals', 'Renewal invoices, reminders, grace period, cancellation', ['billing', 'lifecycle']],
         'email' => ['Email & alerts', 'SMTP email, Telegram alerts and email templates', ['smtp', 'telegram', 'templates']],
         'support' => ['Support', 'Ticket SLA targets and assignment emails', ['support']],
-        'system' => ['Security & system', 'Staff two-factor, provisioning and product gates', ['security', 'provisioning']],
+        'system' => ['Security & system', 'reCAPTCHA, provisioning and product gates', ['security', 'provisioning']],
     ];
 
     public static function groupOf(string $section): string
@@ -235,6 +237,34 @@ class SettingsController extends Controller
         Audit::log('settings.smtp_test', null, ['ok' => $result['ok'], 'missing' => $result['missing']]);
 
         return redirect()->to(self::sectionUrl('smtp'))->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    /** reCAPTCHA: "test" checks the ticked box with Google and switches it on; "off" switches it off. Super Admin only. */
+    public function recaptcha(Request $request, Recaptcha $recaptcha): RedirectResponse
+    {
+        abort_unless($request->user()->isSuper(), 403, 'Only a Super Admin can change reCAPTCHA.');
+        if (! StaffSecurity::recentlyConfirmed($request)) {
+            $request->session()->put('staff_reauth_return', self::sectionUrl('security'));
+
+            return redirect()->route('admin.confirm-access')->with('error', 'Confirm your password, then try again.');
+        }
+        $back = redirect()->to(self::sectionUrl('security'));
+
+        if ($request->validate(['do' => ['required', 'in:test,off']])['do'] === 'off') {
+            $recaptcha->switchOff();
+            Audit::log('settings.recaptcha_off');
+
+            return $back->with('success', 'reCAPTCHA is off.');
+        }
+
+        $ok = $recaptcha->passes($request->input(Recaptcha::FIELD));
+        Audit::log('settings.recaptcha_test', null, ['ok' => $ok]);
+        if (! $ok) {
+            return $back->with('error', 'The reCAPTCHA test failed, so nothing was switched on. Tick the box again; if it keeps failing, check both keys and that this domain is on the key.');
+        }
+        $recaptcha->switchOn();
+
+        return $back->with('success', 'reCAPTCHA test passed. It now protects login, sign-up, password reset and the Business Automation form.');
     }
 
     /** Dotted setting keys cannot be form field names reliably, so the form posts them with "__". */

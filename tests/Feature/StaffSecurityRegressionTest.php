@@ -31,7 +31,7 @@ class StaffSecurityRegressionTest extends TestCase
         $owner = User::factory()->create();
         $owner->forceFill(['role' => User::ROLE_ADMIN])->save();
 
-        $this->actingAs($owner, 'web')->get('/dashboard/orders/'.$order->id)->assertForbidden();
+        $this->actingAs($owner, 'web')->get('/dashboard/orders/'.$order->id)->assertNotFound();
         $this->get('/admin')->assertNotFound();
     }
 
@@ -73,7 +73,7 @@ class StaffSecurityRegressionTest extends TestCase
 
         $super = $this->staff();
         session()->forget('staff_reauth_at');
-        $this->actingAs($super)->put('/admin/settings', ['section' => 'security', 'security__require_staff_mfa' => 1])->assertRedirect();
+        $this->actingAs($super)->put('/admin/settings', ['section' => 'security', 'security__recaptcha__site_key' => 'site-key'])->assertRedirect();
         // Other sections are unaffected.
         $this->actingAs($editor)->put('/admin/settings', ['section' => 'company', 'company__name' => 'AmbitionHost Pvt. Ltd.'])->assertRedirect();
     }

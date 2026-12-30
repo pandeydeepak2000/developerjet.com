@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -11,8 +12,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 abstract class OwnedByUserPolicy
 {
-    public function view(User $user, Model $record): bool
+    /** Someone else's record answers 404, exactly like one that does not exist. */
+    public function view(User $user, Model $record): Response
     {
-        return $record->user_id === $user->id;
+        return $record->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
     }
 }

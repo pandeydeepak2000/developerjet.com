@@ -23,7 +23,7 @@ class PhoneProfileTest extends TestCase
 
     private function payload(array $overrides = []): array
     {
-        return $overrides + ['name' => 'Ravi K', 'email' => 'ravi@example.com', 'phone_country' => '+91', 'phone' => '98765 43210', 'password' => 'Secret123', 'password_confirmation' => 'Secret123'];
+        return $overrides + ['name' => 'Ravi K', 'email' => 'ravi@example.com', 'phone_country' => '+91', 'phone' => '98765 43210', 'password' => 'Secret-1234567', 'password_confirmation' => 'Secret-1234567'];
     }
 
     public function test_registration_form_shows_required_phone_with_india_default(): void
@@ -100,13 +100,13 @@ class PhoneProfileTest extends TestCase
     {
         $user = $this->customer(['password' => 'OldSecret1']);
 
-        $this->actingAs($user)->put(route('dashboard.profile.password'), ['current_password' => 'wrong', 'password' => 'NewSecret2', 'password_confirmation' => 'NewSecret2'])
+        $this->actingAs($user)->put(route('dashboard.profile.password'), ['current_password' => 'wrong', 'password' => 'New-Secret-12345', 'password_confirmation' => 'New-Secret-12345'])
             ->assertSessionHasErrorsIn('password', 'current_password');
         $this->assertTrue(Hash::check('OldSecret1', $user->fresh()->password));
 
-        $this->actingAs($user)->put(route('dashboard.profile.password'), ['current_password' => 'OldSecret1', 'password' => 'NewSecret2', 'password_confirmation' => 'NewSecret2'])
+        $this->actingAs($user)->put(route('dashboard.profile.password'), ['current_password' => 'OldSecret1', 'password' => 'New-Secret-12345', 'password_confirmation' => 'New-Secret-12345'])
             ->assertSessionHas('success');
-        $this->assertTrue(Hash::check('NewSecret2', $user->fresh()->password));
+        $this->assertTrue(Hash::check('New-Secret-12345', $user->fresh()->password));
     }
 
     public function test_admin_customer_list_shows_and_searches_phone(): void

@@ -302,7 +302,7 @@ class QuickServerSetupTest extends TestCase
         $this->assertStringContainsString('type="password" value="'.self::PASSWORD.'"', $page->getContent());
 
         // Another customer never sees it; staff without deploy rights cannot deliver.
-        $this->actingAs($this->customer(), 'web')->get(route('dashboard.services.show', $service))->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->get(route('dashboard.services.show', $service))->assertNotFound();
         $this->actingAs($this->staff('billing-staff'))->post(route('admin.services.delivered', $service))->assertForbidden();
     }
 }

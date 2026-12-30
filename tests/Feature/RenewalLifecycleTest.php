@@ -12,6 +12,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionAddon;
 use App\Models\User;
 use App\Services\Billing\LifecycleService;
+use App\Services\OrderService;
 use App\Services\RenewalService;
 use App\Services\WalletService;
 use App\Support\Setting;
@@ -50,6 +51,7 @@ class RenewalLifecycleTest extends TestCase
         $this->post('/cart', ['plan' => $plan->slug, 'billing_interval' => 'monthly'])->assertRedirect();
         $this->withSession(['checkout_token' => 'tok-'.uniqid()])->post('/checkout', ['accept_terms' => 1, 'use_wallet' => 1]);
         $sub = Subscription::where('user_id', $user->id)->latest('id')->firstOrFail();
+        app(OrderService::class)->accept($sub->service->order, null);
         $sub->service->update(['status' => 'active']);
 
         return [$user, $sub->fresh()];

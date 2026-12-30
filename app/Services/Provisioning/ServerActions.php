@@ -8,6 +8,7 @@ use App\Models\Service;
 use App\Models\User;
 use App\Services\DeploymentService;
 use App\Services\OrderException;
+use App\Support\ActivationGuard;
 use App\Support\Audit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -137,6 +138,13 @@ class ServerActions
             throw new OrderException('No server is assigned to this service.');
         }
         $this->guardReboot($service);
+        // Checked before anything runs on the server: an unpaid service must not even be started.
+        if ($action === 'start_app') {
+            ActivationGuard::assertService($service);
+        }
+        if (in_array($action, ['restart_app', 'reset_login'], true) && $service->status === 'suspended') {
+            throw new OrderException('This service is suspended. Unsuspend it first.');
+        }
 
         $script = str_starts_with($template, '@') ? RecipeRegistry::script(substr($template, 1)) : $template;
         $secret = (string) $server->ssh_credential;
@@ -307,6 +315,8 @@ class ServerActions
         if (! in_array($service->status, ['active', 'suspended', 'failed'], true)) {
             throw new OrderException('Only a delivered service can be reinstalled.');
         }
+        // Before the wipe: never delete an app that may not be installed again.
+        ActivationGuard::assertService($service);
         $wipe = $this->run($service, 'wipe_app', $actor);
         if (! $wipe['ok']) {
             throw new OrderException($wipe['message'].' '.$wipe['output']);

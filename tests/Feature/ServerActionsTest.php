@@ -42,7 +42,6 @@ class ServerActionsTest extends TestCase
         $admin = $this->staff('admin');
         $this->actingAs($admin)->post(route('admin.services.setup', $service), ['ip_address' => '203.0.113.120', 'ssh_password' => 'Root-Pass-ACT-1',
             'assigned_domain' => 'act1.developerjet.com', 'vcpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40])->assertSessionHas('success');
-        $this->post(route('admin.services.delivered', $service))->assertSessionHas('success');
 
         return $service->fresh();
     }
@@ -86,7 +85,7 @@ class ServerActionsTest extends TestCase
 
         // Not offered to customers, and other customers can never act on it.
         $this->post('/dashboard/services/'.$service->id.'/action/stop_app')->assertNotFound();
-        $this->actingAs($this->customer(), 'web')->post(route('dashboard.services.action', [$service, 'reboot']))->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->post(route('dashboard.services.action', [$service, 'reboot']))->assertNotFound();
     }
 
     public function test_failed_action_is_reported_and_password_never_leaks(): void
@@ -106,8 +105,8 @@ class ServerActionsTest extends TestCase
 
     public function test_reinstall_fresh_wipes_then_runs_a_full_new_install_without_resuming_old_steps(): void
     {
-        Queue::fake();
         $service = $this->deliveredN8n();
+        Queue::fake();
         $admin = $this->staff('admin');
 
         // An older failed live attempt with "completed" steps must NOT be resumed after the wipe.

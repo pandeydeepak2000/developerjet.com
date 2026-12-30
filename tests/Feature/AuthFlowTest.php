@@ -24,8 +24,8 @@ class AuthFlowTest extends TestCase
             'email' => 'asha@example.com',
             'phone_country' => '+91',
             'phone' => '98765 43210',
-            'password' => 'Secret123',
-            'password_confirmation' => 'Secret123',
+            'password' => 'Secret-1234567',
+            'password_confirmation' => 'Secret-1234567',
         ]);
     }
 
@@ -51,7 +51,7 @@ class AuthFlowTest extends TestCase
         $this->assertNull($user->email_verified_at);
         $this->assertSame('customer', $user->role);
         $this->assertAuthenticatedAs($user);
-        $this->assertNotSame('Secret123', $user->password);
+        $this->assertNotSame('Secret-1234567', $user->password);
         Mail::assertSent(OtpMail::class, 1);
 
         // The plain code is never stored.
@@ -68,7 +68,7 @@ class AuthFlowTest extends TestCase
         $this->assertSame('customer', User::first()->role);
 
         $this->post('/logout');
-        $this->post('/register', ['name' => 'Dup', 'email' => 'ASHA@example.com', 'password' => 'Secret123', 'password_confirmation' => 'Secret123'])
+        $this->post('/register', ['name' => 'Dup', 'email' => 'ASHA@example.com', 'password' => 'Secret-1234567', 'password_confirmation' => 'Secret-1234567'])
             ->assertSessionHasErrors('email');
     }
 
@@ -153,12 +153,12 @@ class AuthFlowTest extends TestCase
 
     public function test_login_logout_and_bad_credentials(): void
     {
-        $user = User::factory()->create(['password' => 'Secret123']);
+        $user = User::factory()->create(['password' => 'Secret-1234567']);
 
         $this->post('/login', ['email' => $user->email, 'password' => 'wrong'])->assertSessionHasErrors('email');
         $this->assertGuest();
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'Secret123'])->assertRedirect(route('dashboard'));
+        $this->post('/login', ['email' => $user->email, 'password' => 'Secret-1234567'])->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
 
         $this->post('/logout')->assertRedirect(route('home'));
@@ -167,14 +167,14 @@ class AuthFlowTest extends TestCase
 
     public function test_login_is_throttled_after_repeated_failures(): void
     {
-        $user = User::factory()->create(['password' => 'Secret123']);
+        $user = User::factory()->create(['password' => 'Secret-1234567']);
 
         for ($i = 0; $i < 5; $i++) {
             $this->post('/login', ['email' => $user->email, 'password' => 'bad']);
         }
 
         // Correct password is refused while locked out.
-        $this->post('/login', ['email' => $user->email, 'password' => 'Secret123'])->assertSessionHasErrors('email');
+        $this->post('/login', ['email' => $user->email, 'password' => 'Secret-1234567'])->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
@@ -204,10 +204,10 @@ class AuthFlowTest extends TestCase
         $token = Password::createToken($user);
         $this->post('/reset-password', [
             'token' => $token, 'email' => $user->email,
-            'password' => 'NewSecret1', 'password_confirmation' => 'NewSecret1',
+            'password' => 'New-Secret-12345', 'password_confirmation' => 'New-Secret-12345',
         ])->assertRedirect(route('login'));
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'NewSecret1'])->assertRedirect(route('dashboard'));
+        $this->post('/login', ['email' => $user->email, 'password' => 'New-Secret-12345'])->assertRedirect(route('dashboard'));
     }
 
     public function test_password_reset_rejects_invalid_token(): void
@@ -216,7 +216,7 @@ class AuthFlowTest extends TestCase
 
         $this->post('/reset-password', [
             'token' => 'invalid', 'email' => $user->email,
-            'password' => 'NewSecret1', 'password_confirmation' => 'NewSecret1',
+            'password' => 'New-Secret-12345', 'password_confirmation' => 'New-Secret-12345',
         ])->assertSessionHasErrors('email');
     }
 

@@ -352,7 +352,7 @@ class StaffPortalTest extends TestCase
         $super = $this->staff('super-admin', ['password' => self::PW]);
 
         $this->actingAs($super)->get('/admin')->assertRedirect(route('admin.security'));
-        $this->actingAs($this->staff('billing-staff'))->get('/admin')->assertOk();
+        $this->actingAs($this->staff('billing-staff'))->get('/admin')->assertRedirect(route('admin.security')); // every staff role
 
         $secret = $this->enrol($super);
         $this->actingAs($super->fresh())->get('/admin')->assertOk();

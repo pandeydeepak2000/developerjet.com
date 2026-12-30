@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Rules\ValidPhone;
 use App\Support\Audit;
 use App\Support\BusinessAccount;
+use App\Support\PasswordRules;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
@@ -82,7 +82,7 @@ class CustomerProfileController extends Controller
     {
         $data = $request->validateWithBag('password', [
             'current_password' => ['required', 'string', 'current_password'],
-            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers(), 'different:current_password'],
+            'password' => ['required', 'confirmed', PasswordRules::customer(), 'different:current_password'],
         ]);
 
         $user = $request->user();

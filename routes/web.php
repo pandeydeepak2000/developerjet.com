@@ -45,7 +45,7 @@ Route::get('/digital-services', [MarketingController::class, 'digitalServices'])
 Route::get('/ai-applications', [MarketingController::class, 'aiApplicationHosting'])->name('ai-app-hosting');
 // Business Automation: public page + guest-friendly requirement form (CSRF, rate limits, honeypot, timing token).
 Route::get('/business-automation', [BusinessAutomationController::class, 'show'])->name('business-automation');
-Route::post('/business-automation', [BusinessAutomationController::class, 'store'])->middleware('throttle:automation-requests')->name('business-automation.store');
+Route::post('/business-automation', [BusinessAutomationController::class, 'store'])->middleware(['throttle:automation-requests', 'recaptcha'])->name('business-automation.store');
 Route::get('/business-automation/thank-you', [BusinessAutomationController::class, 'thanks'])->name('business-automation.thanks');
 Route::get('/{product}', [MarketingController::class, 'product'])->whereIn('product', ['claude-code', 'docker-vps', 'nodejs-hosting', 'openclaw', 'ai-complete-bundle'])->name('product.show');
 Route::view('/ai-connectors', 'pages.ai-connectors')->name('ai-connectors');
@@ -77,13 +77,13 @@ Route::post('/webhooks/{gateway}', [WebhookController::class, 'handle'])->middle
 // Guest-only authentication
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('/login', [LoginController::class, 'store'])->middleware(['throttle:login', 'recaptcha']);
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
-    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware(['throttle:register', 'recaptcha']);
     Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
-    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware(['throttle:password-reset', 'recaptcha'])->name('password.email');
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware(['throttle:password-reset', 'recaptcha'])->name('password.update');
 });
 
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
@@ -91,8 +91,8 @@ Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')-
 // Email OTP verification (authenticated, not yet verified)
 Route::middleware('auth')->group(function () {
     Route::get('/email/verify', [EmailOtpController::class, 'notice'])->name('verification.notice');
-    Route::post('/email/verify', [EmailOtpController::class, 'verify'])->middleware('throttle:10,1')->name('verification.verify');
-    Route::post('/email/verify/resend', [EmailOtpController::class, 'resend'])->middleware('throttle:6,1')->name('verification.send');
+    Route::post('/email/verify', [EmailOtpController::class, 'verify'])->middleware('throttle:otp')->name('verification.verify');
+    Route::post('/email/verify/resend', [EmailOtpController::class, 'resend'])->middleware('throttle:otp-resend')->name('verification.send');
 });
 
 // Cart: open to guests, persisted per session and merged into the customer's cart on login
@@ -103,7 +103,7 @@ Route::delete('/cart/{item}', [CartController::class, 'destroy'])->whereNumber('
 // Verified customers only
 Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
-    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:20,1')->name('checkout.store');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
 
     Route::get('/services/{plan:slug}/request', [ServicesController::class, 'create'])->name('services.request.create');
     Route::post('/services/{plan:slug}/request', [ServicesController::class, 'store'])->middleware('throttle:10,1')->name('services.request.store');
@@ -190,16 +190,16 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
 // throttling, MFA, email ownership and authorization all apply independently.
 Route::prefix('staff/{portal}')->where(['portal' => '[a-z0-9-]{1,64}'])->middleware('staff.portal')->name('staff.')->group(function () {
     Route::get('/login', [Staff\StaffAuthController::class, 'create'])->name('login');
-    Route::post('/login', [Staff\StaffAuthController::class, 'store'])->middleware('throttle:20,1')->name('login.store');
+    Route::post('/login', [Staff\StaffAuthController::class, 'store'])->middleware(['throttle:staff-login', 'recaptcha'])->name('login.store');
     Route::get('/two-factor', [Staff\StaffAuthController::class, 'twoFactorForm'])->name('two-factor');
-    Route::post('/two-factor', [Staff\StaffAuthController::class, 'twoFactorVerify'])->middleware('throttle:20,1')->name('two-factor.verify');
+    Route::post('/two-factor', [Staff\StaffAuthController::class, 'twoFactorVerify'])->middleware('throttle:staff-login')->name('two-factor.verify');
     Route::get('/verify-email', [Staff\StaffAuthController::class, 'emailForm'])->name('verify-email');
-    Route::post('/verify-email', [Staff\StaffAuthController::class, 'emailVerify'])->middleware('throttle:10,1')->name('verify-email.verify');
-    Route::post('/verify-email/resend', [Staff\StaffAuthController::class, 'emailResend'])->middleware('throttle:6,1')->name('verify-email.resend');
+    Route::post('/verify-email', [Staff\StaffAuthController::class, 'emailVerify'])->middleware('throttle:otp')->name('verify-email.verify');
+    Route::post('/verify-email/resend', [Staff\StaffAuthController::class, 'emailResend'])->middleware('throttle:otp-resend')->name('verify-email.resend');
     Route::get('/forgot-password', [Staff\StaffPasswordController::class, 'request'])->name('password.request');
-    Route::post('/forgot-password', [Staff\StaffPasswordController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::post('/forgot-password', [Staff\StaffPasswordController::class, 'email'])->middleware(['throttle:password-reset', 'recaptcha'])->name('password.email');
     Route::get('/reset-password/{token}', [Staff\StaffPasswordController::class, 'edit'])->name('password.reset');
-    Route::post('/reset-password', [Staff\StaffPasswordController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
+    Route::post('/reset-password', [Staff\StaffPasswordController::class, 'update'])->middleware(['throttle:password-reset', 'recaptcha'])->name('password.update');
     Route::get('/invitation/{token}', [Staff\StaffInvitationController::class, 'show'])->middleware('throttle:30,1')->name('invitation');
     Route::post('/invitation/{token}', [Staff\StaffInvitationController::class, 'accept'])->middleware('throttle:10,1')->name('invitation.accept');
 });
@@ -229,6 +229,7 @@ Route::prefix('admin')->group(function () {
         Route::get('/orders/{order}', [Admin\OrderController::class, 'show'])->name('admin.orders.show');
         Route::post('/orders/{order}/note', [Admin\OrderController::class, 'note'])->name('admin.orders.note');
         Route::post('/orders/{order}/assign', [Admin\OrderController::class, 'assign'])->name('admin.orders.assign');
+        Route::post('/orders/{order}/accept', [Admin\OrderController::class, 'accept'])->name('admin.orders.accept');
         Route::post('/orders/{order}/cancel', [Admin\OrderController::class, 'cancel'])->name('admin.orders.cancel');
         Route::post('/orders/{order}/refund-request', [Admin\OrderController::class, 'refundRequest'])->name('admin.orders.refund-request');
         Route::post('/orders/{order}/refund-complete', [Admin\OrderController::class, 'refundComplete'])->name('admin.orders.refund-complete');
@@ -309,6 +310,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('admin.settings.update');
         Route::post('/settings/test-smtp', [Admin\SettingsController::class, 'testSmtp'])->middleware('throttle:10,1')->name('admin.settings.test-smtp');
         Route::get('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'edit'])->name('admin.settings.staff-portal');
+        Route::post('/settings/recaptcha', [Admin\SettingsController::class, 'recaptcha'])->middleware('throttle:20,1')->name('admin.settings.recaptcha');
         Route::get('/settings/staff-portal/check', [Admin\StaffPortalSettingsController::class, 'check'])->middleware('throttle:60,1')->name('admin.settings.staff-portal.check');
         Route::put('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'update'])->middleware('throttle:10,1')->name('admin.settings.staff-portal.update');
 

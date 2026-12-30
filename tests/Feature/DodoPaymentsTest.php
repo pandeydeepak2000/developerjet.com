@@ -199,7 +199,7 @@ class DodoPaymentsTest extends TestCase
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'GET' && $r->url() === 'https://test.dodopayments.com/payments/pay_ok');
 
         // Another customer cannot use the return link of this order.
-        $this->actingAs($this->customer(), 'web')->get(route('dashboard.orders.return', [$order, 'dodo']).'?payment_id=pay_ok')->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->get(route('dashboard.orders.return', [$order, 'dodo']).'?payment_id=pay_ok')->assertNotFound();
     }
 
     public function test_signed_webhook_pays_the_order_once_and_bad_or_replayed_signatures_are_rejected(): void

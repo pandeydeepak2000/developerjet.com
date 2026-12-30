@@ -73,6 +73,20 @@ class OrderController extends Controller
         return back()->with('success', 'Assignment updated.');
     }
 
+    /** Payment received → accepted → set up. Needed for plans that staff install by hand. */
+    public function accept(Request $request, Order $order): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('orders.edit'), 403);
+
+        try {
+            $this->orders->accept($order, $request->user(), 'Order accepted by our team.');
+        } catch (OrderException $e) {
+            return $this->orderError($e);
+        }
+
+        return back()->with('success', 'Order accepted. You can set it up now.');
+    }
+
     public function cancel(Request $request, Order $order): RedirectResponse
     {
         abort_unless($request->user()->hasPermission('orders.edit'), 403);

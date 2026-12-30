@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\InvoiceService;
 use App\Services\Notifier;
 use App\Services\OrderService;
+use App\Support\ActivationGuard;
 use App\Support\Audit;
 use App\Support\BillingCycle;
 use App\Support\BillingSettings;
@@ -261,6 +262,9 @@ class SubscriptionService
     /** Staff confirm the service really works again (or the adapter did it). Only now is it marked active. */
     public function confirmReactivated(Subscription $sub, ?User $actor, string $note): bool
     {
+        if ($sub->service) {
+            ActivationGuard::assertService($sub->service);
+        }
         $this->transition($sub, S::ACTIVE, $note, $actor, ['suspended_at' => null]);
         if ($sub->service && $sub->service->status === 'suspended') {
             $sub->service->update(['status' => 'active']);

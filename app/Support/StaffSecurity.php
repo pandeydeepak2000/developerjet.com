@@ -19,11 +19,10 @@ class StaffSecurity
 
     public const ACTIVITY_KEY = 'staff_last_activity';
 
-    /** Super Admins (and everyone, when the setting is on) must use an authenticator app. */
+    /** Every staff member must use an authenticator app (owner decision, 2026-12-30). Off only in automated tests. */
     public static function mfaRequired(User $user): bool
     {
-        return Setting::bool('security.require_staff_mfa')
-            || ($user->isSuper() && (bool) config('staff.enforce_privileged_mfa'));
+        return $user->isStaffAccount() && (bool) config('staff.enforce_privileged_mfa');
     }
 
     public static function sessionIsCurrent(Request $request, User $user): bool

@@ -25,6 +25,18 @@
         @endif
     </section>
 
+    {{-- Payment → accepted → active. Nothing can be set up before both. --}}
+    @if (! $order->paid_at && ! in_array($order->status, ['cancelled', 'refunded']))
+        <section class="admin-card"><p class="admin-setup-note" style="margin:0"><strong>Not paid yet.</strong> This order can be accepted and set up after its payment is verified.</p></section>
+    @elseif ($order->moneyReceived() && ! $order->accepted_at)
+        <section class="admin-card dj-order-hero" id="accept">
+            <p style="margin:0"><strong>Payment received.</strong> Accept the order to start its setup. Plans with automatic install accept themselves once a server is assigned.</p>
+            @if ($u->hasPermission('orders.edit'))
+                <form method="POST" action="{{ route('admin.orders.accept', $order) }}" class="admin-inline-form" data-submit-once="Accepting…">@csrf<button class="admin-btn" type="submit">Accept order</button></form>
+            @endif
+        </section>
+    @endif
+
     {{-- 2. Setup: server → install → delivered. --}}
     @foreach ($order->services as $service)
         @php
@@ -131,7 +143,6 @@
                     <div class="admin-form-actions">
                         @if ($canDeployNow)
                             <button class="admin-btn admin-btn-lg" type="submit" name="deploy_now" value="1">▶ {{ $srv ? 'Update' : 'Save' }} &amp; deploy now</button>
-                            <button class="admin-btn admin-btn-quiet" type="submit">{{ $srv ? 'Update only' : 'Save only' }}</button>
                         @else
                             <button class="admin-btn" type="submit">{{ $srv ? 'Update' : 'Save' }}</button>
                         @endif

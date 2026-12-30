@@ -62,12 +62,15 @@ class AgentHostingCatalogTest extends TestCase
 
     public function test_developerjet_prices_sit_about_ten_percent_above_ambitionhost_and_old_prices_move_up(): void
     {
-        $expected = ['maple' => 799, 'aurora' => 1299, 'edge' => 1549, 'rise' => 2549, 'boost' => 3449,
+        $expected = ['maple' => 799, 'aurora' => 1199, 'edge' => 1549, 'rise' => 2549, 'boost' => 3449,
             'prime' => 4599, 'power' => 5799, 'ultra' => 7849, 'titan' => 10999, 'infinity' => 16549];
         foreach (AgentHostingCatalogSeeder::AGENT_TIERS as $tier => $row) {
             $ambition = AgentHostingCatalogSeeder::AMBITIONHOST_MONTHLY[$tier];
             $this->assertSame($expected[$tier], $row[6], $tier);
-            $this->assertGreaterThan($ambition, $row[6], "{$tier} costs more on DeveloperJet than on AmbitionHost");
+            // Owner decision 2026-12-08: Aurora alone is sold below the AmbitionHost price.
+            if ($tier !== 'aurora') {
+                $this->assertGreaterThan($ambition, $row[6], "{$tier} costs more on DeveloperJet than on AmbitionHost");
+            }
             $this->assertLessThanOrEqual(ceil($ambition * 1.15), $row[6], "{$tier} is only about 10% more (rounded up to 49/99)");
         }
 
@@ -156,7 +159,7 @@ class AgentHostingCatalogTest extends TestCase
         $html = $this->get('/n8n?utm_source=ambitionhost&utm_medium=referral&utm_campaign=agent_vps&plan=n8n-aurora')->assertOk()
             ->assertSee('You chose <strong>Aurora</strong> on AmbitionHost', false)
             ->assertSee('4 vCPU · 6 GB RAM · 80 GB SSD')
-            ->assertSee('at ₹1,299 / month', false)
+            ->assertSee('at ₹1,199 / month', false)
             ->assertSee('href="#plan-n8n-aurora"', false)
             ->assertSee('Your AmbitionHost choice')
             ->getContent();

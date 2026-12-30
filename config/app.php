@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Send every http:// request to https:// (on in production; see App\Http\Middleware\ForceHttps).
+    'force_https' => (bool) env('FORCE_HTTPS', env('APP_ENV', 'production') === 'production'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

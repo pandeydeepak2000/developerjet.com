@@ -52,6 +52,26 @@
                 </section>
             @endif
 
+            @if ($tab === 'system' && auth()->user()->isSuper())
+                @php $recaptcha = app(\App\Services\Recaptcha::class); @endphp
+                <section class="admin-card">
+                    <h2>reCAPTCHA: {{ $recaptcha->enabled() ? 'On' : 'Off' }}</h2>
+                    @if (! $recaptcha->configured())
+                        <p class="muted small">Save the site key and the secret key below first. Then test them here.</p>
+                    @else
+                        <form method="POST" action="{{ route('admin.settings.recaptcha') }}" class="admin-form">@csrf
+                            <input type="hidden" name="do" value="test">
+                            <p class="muted small">Tick the box and press the button. reCAPTCHA is switched on only if Google confirms these keys.</p>
+                            <x-recaptcha :force="true" />
+                            <button class="admin-btn" type="submit">{{ $recaptcha->enabled() ? 'Test again' : 'Test and switch on' }}</button>
+                        </form>
+                        @if ($recaptcha->enabled())
+                            <form method="POST" action="{{ route('admin.settings.recaptcha') }}" class="admin-inline-form" style="margin-top:10px">@csrf<input type="hidden" name="do" value="off"><button class="admin-btn admin-btn-quiet" type="submit">Switch off</button></form>
+                        @endif
+                    @endif
+                </section>
+            @endif
+
             @foreach ($sections as $key => $def)
                 <section class="admin-card admin-settings-card" id="{{ $key }}">
                     <h2>{{ $def['title'] }}</h2>

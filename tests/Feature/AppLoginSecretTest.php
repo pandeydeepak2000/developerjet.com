@@ -48,7 +48,9 @@ class AppLoginSecretTest extends TestCase
 
         $this->actingAs($this->staff('admin'))->post(route('admin.services.setup', $service), $setup + ['ip_address' => '203.0.113.'.(150 + self::$ip++), 'ssh_password' => self::PASSWORD,
             'assigned_domain' => 'claw1.developerjet.com', 'vcpu' => 2, 'ram_gb' => 4, 'disk_gb' => 40])->assertSessionHas('success');
-        $this->post(route('admin.services.delivered', $service))->assertSessionHas('success');
+        if ($service->fresh()->status !== 'active') { // installer not approved yet: staff install it and hand it over
+            $this->post(route('admin.services.delivered', $service))->assertSessionHas('success');
+        }
 
         return $service->fresh();
     }
@@ -79,7 +81,7 @@ class AppLoginSecretTest extends TestCase
         $service = $this->delivered('openclaw-starter');
 
         // Someone else's service.
-        $this->actingAs($this->customer(), 'web')->postJson(route('dashboard.services.app-secret', $service))->assertForbidden();
+        $this->actingAs($this->customer(), 'web')->postJson(route('dashboard.services.app-secret', $service))->assertNotFound();
 
         // The server did not return a token: a readable error, no secret.
         $this->t->outputs[RecipeRegistry::script('openclaw/secret')] = "NO_TOKEN\n";

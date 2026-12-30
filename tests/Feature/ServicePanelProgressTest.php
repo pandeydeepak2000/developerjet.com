@@ -69,7 +69,7 @@ class ServicePanelProgressTest extends TestCase
 
         // Another customer cannot read this service's progress.
         $other = $this->customer();
-        $this->actingAs($other)->getJson(route('dashboard.services.progress', $service))->assertForbidden();
+        $this->actingAs($other)->getJson(route('dashboard.services.progress', $service))->assertNotFound();
     }
 
     public function test_progress_never_leaks_server_secrets_or_internal_details(): void

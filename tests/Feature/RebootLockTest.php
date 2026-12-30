@@ -65,7 +65,6 @@ class RebootLockTest extends TestCase
     {
         $service = $this->paid();
         $this->actingAs($this->staff('admin'))->post(route('admin.services.setup', $service), $this->setupData('flows'.self::$ip.'.developerjet.com'))->assertSessionHas('success');
-        $this->post(route('admin.services.delivered', $service))->assertSessionHas('success');
 
         return $service->fresh();
     }
@@ -200,7 +199,6 @@ class RebootLockTest extends TestCase
         $this->seed(AgentHostingCatalogSeeder::class); // Node.js plans live in the owner catalogue seeder
         $service = $this->paid('nodejs-hosting-maple');
         $this->actingAs($this->staff('admin'))->post(route('admin.services.setup', $service), $this->setupData('unused.developerjet.com'))->assertSessionHas('success');
-        $this->post(route('admin.services.delivered', $service))->assertSessionHas('success');
         $service = $service->fresh();
 
         $this->actingAs($service->user, 'web')->get(route('dashboard.services.show', $service))->assertOk()

@@ -10,6 +10,7 @@
         <label>New password<input type="password" name="password" required autocomplete="new-password"></label>
         <label>Confirm new password<input type="password" name="password_confirmation" required autocomplete="new-password"></label>
         @if ($errors->any())<p class="admin-error" role="alert">{{ $errors->first() }}</p>@endif
+        <x-recaptcha />
         <button class="admin-btn" type="submit">Reset password</button>
     </form>
 @endsection
