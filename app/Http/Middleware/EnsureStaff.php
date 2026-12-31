@@ -35,7 +35,7 @@ class EnsureStaff implements AuthenticatesRequests
 
         if (! $user) {
             if ($request->isMethod('GET') && $request->cookie(config('staff.hint_cookie'))) {
-                $request->session()->put('url.intended', $request->fullUrl());
+                $request->session()->put('staff_url_intended', $request->fullUrl());
 
                 return redirect()->to(StaffPortal::url('login'));
             }

@@ -27,7 +27,7 @@ class SettingsController extends Controller
     private static function usdtAddress(string $network): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($network) {
-            if (! UsdtAddress::valid($network, (string) $value)) {
+            if (! is_string($value) || ! UsdtAddress::valid($network, $value)) {
                 $fail('This is not a valid '.strtoupper($network).' address. Copy it again from your wallet with its capital and small letters. Never enter a private key or seed phrase.');
             }
         };

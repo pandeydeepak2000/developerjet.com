@@ -77,6 +77,9 @@
 
 /* ── Page ── */
 .dj-app .app-content { animation: dj-c-in .35s var(--c-ease) both; }
+/* One very long word or link breaks instead of pushing the page sideways; ordinary text and column widths do not change. */
+.dj-app .dash-main { overflow-wrap: break-word; }
+.dj-app .dash-head h1, .dj-app .milestone header strong { overflow-wrap: anywhere; }
 .dj-app .dash-head h1 { color: var(--c-text); letter-spacing: -.02em; background: linear-gradient(135deg, var(--c-text) 45%, var(--c-accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .dj-app .dash-head p { color: var(--c-muted); }
 .dj-app .panel, .dj-app .dash-card, .dj-app .dash-stat, .dj-app .svc-stat, .dj-app .usage-card, .dj-app .action-card, .dj-app .svc-tabs, .dj-app .dash-empty, .dj-app .sales-card, .dj-app .section-shell {

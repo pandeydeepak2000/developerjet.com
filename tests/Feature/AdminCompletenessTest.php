@@ -11,6 +11,7 @@ use App\Models\ProductCategory;
 use App\Services\TicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Tests\Concerns\BuildsFixtures;
@@ -186,6 +187,52 @@ class AdminCompletenessTest extends TestCase
         $category->update(['sort_order' => 7]);
         $this->put('/admin/r/categories/'.$category->id, ['name' => $category->name, 'slug' => $category->slug, 'sort_order' => '', 'is_active' => 1])->assertSessionHas('success');
         $this->assertSame(0, (int) $category->fresh()->sort_order);
+    }
+
+    public function test_every_pushed_stack_is_printed_by_the_layout_of_that_view(): void
+    {
+        $views = [];
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            $views[str_replace(['/', '\\', '.blade.php'], ['.', '.', ''], $file->getRelativePathname())] = $file->getContents();
+        }
+        $layouts = [];
+        foreach ($views as $html) {
+            if (preg_match('/@extends\([\'"]([^\'"]+)/', $html, $m)) {
+                $layouts[$m[1]] = $m[1];
+            }
+        }
+        $missing = [];
+        $checked = 0;
+        foreach ($views as $name => $html) {
+            preg_match_all('/@(?:push|pushOnce|prepend|prependOnce|pushIf)\([^\'"]*[\'"]([^\'"]+)/', $html, $pushes);
+            // A partial or component without a layout of its own may be used in any of them.
+            $used = preg_match('/@extends\([\'"]([^\'"]+)/', $html, $m) ? [$m[1]] : $layouts;
+            foreach (array_unique($pushes[1]) as $stack) {
+                foreach ($used as $layout) {
+                    if (! preg_match('/@stack\([\'"]'.preg_quote($stack, '/').'[\'"]/', $views[$layout] ?? '')) {
+                        $missing[] = "{$name} pushes to \"{$stack}\", which {$layout} never prints";
+                    }
+                    $checked++;
+                }
+            }
+        }
+        $this->assertSame([], $missing);
+        $this->assertGreaterThan(3, $checked);
+    }
+
+    public function test_admin_invoice_page_carries_the_same_invoice_look_as_the_client_page(): void
+    {
+        $this->approve('hermes-cli-launch');
+        $order = $this->placeOrder($customer = $this->customer());
+        $invoice = $order->invoices()->firstOrFail();
+        $client = $this->actingAs($customer, 'web')->get(route('dashboard.invoices.show', $invoice))->assertOk()->getContent();
+        $admin = $this->actingAs($this->staff())->get(route('admin.invoices.show', $invoice))->assertOk()->getContent();
+        preg_match_all('/<style>.*?<\/style>/s', view('invoices._styles')->render().view('invoices._screen')->render(), $blocks);
+        $this->assertCount(2, $blocks[0]);
+        foreach ($blocks[0] as $css) {
+            $this->assertStringContainsString($css, $client);
+            $this->assertStringContainsString($css, strstr($admin, '</head>', true));
+        }
     }
 
     public function test_limited_roles_get_403_not_500_on_every_admin_page(): void

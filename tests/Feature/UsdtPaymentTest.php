@@ -179,6 +179,9 @@ class UsdtPaymentTest extends TestCase
         $key = str_repeat('ab', 32); // looks like a private key
         $this->put('/admin/settings', ['usdt__trc20__address' => $key] + $data)->assertSessionHasErrors('usdt__trc20__address');
         $this->assertStringNotContainsString($key, json_encode(session()->all()));
+        foreach (['usdt__trc20__address', 'usdt__bep20__address'] as $field) {
+            $this->put('/admin/settings', [$field => ['x' => 'y']] + $data)->assertStatus(302)->assertSessionHasErrors($field);
+        }
         $this->put('/admin/settings', $data)->assertSessionHasNoErrors();
         $this->assertSame('91', Setting::get('usdt.rate'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'settings.usdt_address_changed']);

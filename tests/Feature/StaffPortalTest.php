@@ -105,6 +105,38 @@ class StaffPortalTest extends TestCase
         $this->withCookie('dj_staff_portal', '1')->get('/admin/orders')->assertRedirect(StaffPortal::url('login'));
     }
 
+    public function test_the_page_a_staff_member_wanted_is_remembered_for_staff_only(): void
+    {
+        $client = User::factory()->create(['email' => 'client-target@example.test', 'password' => Hash::make(self::PW), 'email_verified_at' => now()]);
+        $this->withCookie(config('staff.hint_cookie'), '1')->get('/admin/orders')->assertRedirect('/staff/developerjet/login');
+        $this->post('/login', ['email' => $client->email, 'password' => self::PW])->assertRedirect(route('dashboard'));
+
+        $this->post('/logout');
+        $staff = User::factory()->create(['role' => 'admin', 'is_active' => true, 'email_verified_at' => now(), 'password' => Hash::make(self::PW)]);
+        $this->withCookie(config('staff.hint_cookie'), '1')->get('/admin/orders')->assertRedirect('/staff/developerjet/login');
+        $this->signIn($staff)->assertRedirect(url('/admin/orders'));
+    }
+
+    public function test_a_new_staff_email_code_replaces_the_old_one_after_the_waiting_time(): void
+    {
+        Mail::fake();
+        $staff = User::factory()->create(['role' => 'admin', 'is_active' => true, 'email_verified_at' => null, 'password' => Hash::make(self::PW)]);
+        $this->signIn($staff)->assertRedirect('/staff/developerjet/verify-email');
+        $this->post('/staff/developerjet/verify-email/resend')->assertSessionHasErrors('code');
+        Mail::assertSent(OtpMail::class, 1);
+
+        $this->travel(2)->minutes();
+        $this->post('/staff/developerjet/verify-email/resend')->assertSessionHasNoErrors();
+        Mail::assertSent(OtpMail::class, 2);
+        $code = null;
+        Mail::assertSent(OtpMail::class, function (OtpMail $m) use (&$code) {
+            $code = $m->code;
+
+            return true;
+        });
+        $this->post('/staff/developerjet/verify-email', ['code' => $code])->assertRedirect(route('admin.dashboard'));
+    }
+
     public function test_session_revocation_ends_existing_staff_sessions(): void
     {
         $staff = $this->staff('admin', ['password' => self::PW]);

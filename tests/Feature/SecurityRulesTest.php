@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Middleware\CleanOldInput;
 use App\Models\AutomationRequest;
 use App\Models\CustomerApiKey;
 use App\Models\Department;
@@ -23,6 +24,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route as RouteObject;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
@@ -429,6 +431,54 @@ class SecurityRulesTest extends TestCase
             $this->actingAs($user, 'web')->call($method, $url, [$field => $array] + $data)->assertStatus(302)->assertSessionHasErrors($field, null, $bag);
         }
         $this->actingAs($this->staff())->post('/admin/users', ['name' => 'A', 'email' => 'b@example.com', 'phone' => '9876543210', 'phone_country' => $array])->assertSessionHasErrors('phone_country');
+    }
+
+    public function test_a_form_opens_again_after_a_value_of_the_wrong_shape(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $array = ['x' => ['y' => 'z']];
+        $reload = function (string $page, string $method, string $url, array $data) {
+            $this->from($page)->call($method, $url, $data)->assertRedirect($page);
+            $this->assertNotEmpty(session('errors'), $url);
+
+            return $this->get($page)->assertOk();
+        };
+        // Text fields that got an array: the page opens, and the other fields keep what was typed.
+        foreach (['name', 'email', 'phone', 'phone_country', 'account_type', 'billing_company', 'gstin'] as $field) {
+            $page = $reload('/register', 'POST', '/register', [$field => $array] + $this->signUp(['name' => 'Typed Name', 'password' => 'x']));
+            $field === 'name' ?: $page->assertSee('Typed Name');
+        }
+        $reload('/login', 'POST', '/login', ['email' => $array]);
+        $this->actingAs($this->customer(), 'web');
+        $reload('/dashboard/profile', 'PUT', '/dashboard/profile', ['name' => $array]);
+        $reload('/dashboard/tickets/new', 'POST', '/dashboard/tickets', ['subject' => $array, 'body' => $array]);
+        // A field that really is a list: it survives, and text or a nested list in its place does not break the page.
+        $request = '/services/wordpress-services-starter-site/request';
+        $reload($request, 'POST', $request, ['req' => ['business_type' => 'Typed Bakery', 'website_purpose' => $array]])->assertSee('Typed Bakery');
+        $reload('/dashboard/ai-connectors', 'POST', '/dashboard/ai-connectors', ['name' => '', 'scopes' => 'text']);
+        $html = $reload('/dashboard/ai-connectors', 'POST', '/dashboard/ai-connectors', ['name' => '', 'scopes' => ['services.read']])->getContent();
+        $this->assertSame(1, preg_match_all('/name="scopes\[\]"[^>]*checked/', $html));
+
+        $plan = $this->approve('hermes-cli-launch');
+        $this->actingAs($this->staff());
+        $edit = route('admin.plans.edit', $plan);
+        $reload($edit, 'PUT', route('admin.plans.update', $plan), ['name' => $array, 'addon_ids' => 'text', 'periods' => ['monthly' => ['price' => $array]]]);
+        $reload($edit, 'PUT', route('admin.plans.update', $plan), ['name' => '', 'periods' => ['monthly' => ['price' => '4321.5']]])->assertSee('4321.5');
+    }
+
+    public function test_every_array_field_of_the_forms_is_known_to_the_old_input_cleaner(): void
+    {
+        $found = [];
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            preg_match_all('/\sname="([a-z_]+)((?:\[[^\]]*\])+)"/', $file->getContents(), $names, PREG_SET_ORDER);
+            foreach ($names as [, $name, $levels]) {
+                $found[$name] = substr_count($levels, '[');
+            }
+        }
+        ksort($found);
+        $known = CleanOldInput::ARRAY_FIELDS;
+        ksort($known);
+        $this->assertSame($known, $found);
     }
 
     public function test_production_sends_every_request_to_https(): void

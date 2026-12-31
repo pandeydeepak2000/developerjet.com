@@ -187,9 +187,10 @@ class StaffAuthController extends Controller
     private function finish(Request $request, User $user, array $meta): RedirectResponse
     {
         $request->session()->forget(self::PENDING);
+        $to = $request->session()->pull('staff_url_intended') ?: StaffSecurity::landingUrl($user);
         StaffSecurity::startSession($request, $user, $meta);
 
-        return redirect()->intended(StaffSecurity::landingUrl($user));
+        return redirect()->to($to);
     }
 
     private function setPending(Request $request, User $user, string $stage, array $meta = []): void

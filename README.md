@@ -45,6 +45,8 @@ npm run build
 | `docs/04_STAFF_ACCESS.md` | Owner, admins | Staff login, roles, permissions, login troubleshooting |
 | `docs/05_CPANEL_DEPLOYMENT.md` | Owner / DevOps | First deploy, `.env`, cron, SMTP, updates, health checks, go-live checklist |
 | `docs/06_ADMIN_GUIDE.md` | Owner, staff | Hinglish admin panel guide with screenshots (PDF in `docs/generated/`) |
+| `docs/HANDOFF.md` | Owner, developers | State after Phase 1, settings to fill, owner decisions, next step |
+| `docs/FEATURE_LIST.md` | Everyone | Every route, form and button with its test result |
 | `database/seeders/docs/` | Customers | Help-centre articles shown at `/docs` |
 
 After editing `docs/*.md`, rebuild the PDFs: `php scripts/build_diagrams.php && php scripts/build_docs_pdf.php`.

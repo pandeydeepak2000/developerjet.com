@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AddFaqSchema;
 use App\Http\Middleware\BlockWritesWhileImpersonating;
+use App\Http\Middleware\CleanOldInput;
 use App\Http\Middleware\ConfirmStaffAccess;
 use App\Http\Middleware\DropArrayQueryValues;
 use App\Http\Middleware\EnsureEmailIsVerified;
@@ -30,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web(append: [SecurityHeaders::class, AddFaqSchema::class, DropArrayQueryValues::class, SignOutDisabledAccounts::class, BlockWritesWhileImpersonating::class]);
+        $middleware->web(append: [SecurityHeaders::class, AddFaqSchema::class, DropArrayQueryValues::class, CleanOldInput::class, SignOutDisabledAccounts::class, BlockWritesWhileImpersonating::class]);
         // Reject requests whose Host header is not the configured app host (host-header poisoning of
         // generated URLs / reset links). Skipped for local/testing so dev and tests are unaffected.
         if (! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)) {

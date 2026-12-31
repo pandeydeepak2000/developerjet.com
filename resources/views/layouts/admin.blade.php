@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/icon-96.png') }}">
     @vite(['resources/css/app.css', 'resources/css/refine.css', 'resources/css/site.css', 'resources/css/admin.css', 'resources/css/admin-theme.css', 'resources/js/app.js'])
     <script>try{var t=localStorage.getItem('dj-admin-theme');if(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+    @stack('head')
 </head>
 <body class="admin-body">
 @php
