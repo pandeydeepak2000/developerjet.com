@@ -156,6 +156,18 @@ class McpServerTest extends TestCase
         $this->assertTrue(McpRequestLog::where('status', 'unauthorized')->exists());
     }
 
+    public function test_disabling_one_customer_stops_only_that_customers_connectors(): void
+    {
+        [, $a] = $this->connect($first = $this->customer());
+        [, $b] = $this->connect($this->customer());
+        $this->rpc($a, 'ping')->assertOk();
+        $this->actingAs($this->staff())->put('/admin/r/customers/'.$first->id, ['name' => $first->name])->assertSessionHas('success');
+
+        $this->rpc($a, 'ping')->assertStatus(403);
+        $this->postJson('/mcp/'.$a, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->assertStatus(403);
+        $this->rpc($b, 'ping')->assertOk();
+    }
+
     public function test_failed_tokens_are_throttled_per_ip_and_connections_have_their_own_rate_limit(): void
     {
         config(['mcp.failed_auth_per_minute' => 3]);

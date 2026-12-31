@@ -77,7 +77,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('automation-requests', fn (Request $request) => [
             Limit::perMinutes(10, 5)->by('ba-ip10|'.$request->ip()),
             Limit::perHour(15)->by('ba-ip60|'.$request->ip()),
-            Limit::perHour(5)->by('ba-email|'.mb_strtolower(trim((string) $request->input('email')))),
+            Limit::perHour(5)->by('ba-email|'.mb_strtolower(trim(is_string($email = $request->input('email')) ? $email : ''))),
         ]);
 
         View::composer(['layouts.app', 'layouts.dashboard'], function ($view) {

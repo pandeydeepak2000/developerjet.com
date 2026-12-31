@@ -84,7 +84,7 @@ class CustomerProfileController extends Controller
     public function password(Request $request): RedirectResponse
     {
         $data = $request->validateWithBag('password', [
-            'current_password' => ['required', 'string', 'current_password'],
+            'current_password' => ['bail', 'required', 'string', 'current_password'],
             'password' => ['required', 'confirmed', PasswordRules::customer(), 'different:current_password'],
         ]);
 

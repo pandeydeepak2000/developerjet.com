@@ -25,7 +25,9 @@ class RegisterController extends Controller
     public function store(Request $request, OtpService $otp): RedirectResponse
     {
         // Normalise first so uniqueness is case-insensitive on every database collation.
-        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        if (is_string($email = $request->input('email'))) {
+            $request->merge(['email' => strtolower(trim($email))]);
+        }
         BusinessAccount::normalise($request);
         $request->mergeIfMissing(['account_type' => 'personal']);
         $isBusiness = $request->input('account_type') === 'business';

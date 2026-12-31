@@ -208,8 +208,11 @@ class ResourceController extends Controller
                     }
                     break;
                 case 'number':
+                    // A blank field clears the number (0 where the column cannot be empty); a field that was not sent is kept.
                     if ($value !== null && $value !== '') {
                         $attrs[$name] = (int) $value;
+                    } elseif ($request->has($name)) {
+                        $attrs[$name] = in_array($name, $cfg['zero_when_blank'] ?? [], true) ? 0 : null;
                     }
                     break;
                 default:

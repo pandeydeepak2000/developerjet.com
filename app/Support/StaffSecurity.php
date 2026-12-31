@@ -59,6 +59,12 @@ class StaffSecurity
             return;
         }
 
+        // A client view opened by this staff member ends with their session.
+        if ($request->session()->has('impersonator_id')) {
+            Auth::guard('web')->logout();
+            $request->session()->forget(['impersonator_id', 'impersonated_user_id', 'impersonated_at']);
+        }
+
         $request->session()->forget([self::EPOCH_KEY, self::REAUTH_KEY, self::ACTIVITY_KEY, 'staff_pending', 'staff_reauth_return']);
 
         if (Auth::guard('web')->guest()) {

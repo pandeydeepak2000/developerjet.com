@@ -17,8 +17,8 @@ class PhoneNumber
         return ctype_digit($digits) ? ltrim($digits, '0') : $digits;
     }
 
-    /** @return string|null E.164 number, or null when invalid */
-    public static function normalise(?string $countryCode, ?string $national): ?string
+    /** Accepts raw form input: anything that is not text is simply invalid. @return string|null E.164 number, or null when invalid */
+    public static function normalise(mixed $countryCode, mixed $national): ?string
     {
         $countries = config('phone.countries');
         if (! is_string($countryCode) || ! isset($countries[$countryCode]) || ! is_string($national)) {

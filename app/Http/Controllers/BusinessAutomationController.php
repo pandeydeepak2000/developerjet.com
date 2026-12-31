@@ -52,7 +52,7 @@ class BusinessAutomationController extends Controller
             throw ValidationException::withMessages(['form' => 'We could not accept this submission. Please try again.']);
         }
 
-        $token = $this->formToken((string) $request->input('form_token'));
+        $token = $this->formToken($request->input('form_token'));
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -129,10 +129,10 @@ class BusinessAutomationController extends Controller
     }
 
     /** Returns the per-render submission id; rejects missing, tampered, too-fast or stale forms. */
-    private function formToken(string $raw): string
+    private function formToken(mixed $raw): string
     {
         try {
-            $payload = json_decode(Crypt::decryptString($raw), true, 4, JSON_THROW_ON_ERROR);
+            $payload = json_decode(Crypt::decryptString(is_string($raw) ? $raw : ''), true, 4, JSON_THROW_ON_ERROR);
         } catch (DecryptException|\JsonException) {
             throw ValidationException::withMessages(['form' => 'This form has expired. Please reload the page and try again.']);
         }

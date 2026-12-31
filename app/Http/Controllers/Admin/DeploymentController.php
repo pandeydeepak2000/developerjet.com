@@ -13,6 +13,7 @@ use App\Services\Provisioning\ServerActions;
 use App\Services\Provisioning\ServerStats;
 use App\Support\Audit;
 use App\Support\Setting;
+use App\Support\StaffLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -99,7 +100,7 @@ class DeploymentController extends Controller
             // Only for plans without a catalogue size.
             'vcpu' => [$profile ? 'nullable' : 'required', 'integer', 'min:1', 'max:256'],
             'ram_gb' => [$profile ? 'nullable' : 'required', 'integer', 'min:1', 'max:4096'],
-            'disk_gb' => [$profile ? 'nullable' : 'required', 'integer', 'min:1', 'max:65536'],
+            'disk_gb' => [$profile ? 'nullable' : 'required', 'integer', 'min:1', 'max:'.StaffLimits::MAX_SMALL],
         ], [
             'ssh_password.required' => 'Enter the root password (or SSH key) of the VPS.',
             'ssh_password.required_without' => 'Enter the root password (or SSH key) of the VPS, or pick a server you already added.',
@@ -420,7 +421,7 @@ class DeploymentController extends Controller
             // Only used when the plan has no catalogue resource profile: the size this service needs.
             'vcpu' => ['nullable', 'integer', 'min:1', 'max:256'],
             'ram_gb' => ['nullable', 'integer', 'min:1', 'max:4096'],
-            'disk_gb' => ['nullable', 'integer', 'min:1', 'max:65536'],
+            'disk_gb' => ['nullable', 'integer', 'min:1', 'max:'.StaffLimits::MAX_SMALL],
         ]);
 
         $confirmed = null;

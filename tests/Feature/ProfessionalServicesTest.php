@@ -167,6 +167,24 @@ class ProfessionalServicesTest extends TestCase
         $this->actingAs($owner)->get(route('admin.projects.show', $project))->assertNotFound();
     }
 
+    public function test_project_page_opens_with_a_task_and_optional_fields_can_be_cleared(): void
+    {
+        [, $project] = $this->project();
+        $dev = $this->staff('developer');
+        $this->actingAs($this->staff('admin'));
+        $this->post(route('admin.projects.tasks.store', $project), ['title' => 'Build the menu page', 'assigned_to' => $dev->id])->assertSessionHas('success');
+        $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Build the menu page');
+        $this->assertTrue($project->tasks()->firstOrFail()->assignee->is($dev));
+
+        $url = route('admin.projects.update', $project);
+        $this->put($url, ['status' => 'active', 'summary' => 'Old text', 'due_date' => '2027-01-31'])->assertSessionHas('success');
+        $this->put($url, ['status' => 'review'])->assertSessionHas('success'); // fields that are not sent stay as they are
+        $this->assertSame(['Old text', '2027-01-31'], [$project->fresh()->summary, $project->fresh()->due_date->toDateString()]);
+        $this->put($url, ['status' => 'review', 'summary' => '', 'due_date' => ''])->assertSessionHas('success');
+        $this->assertNull($project->fresh()->summary);
+        $this->assertNull($project->fresh()->due_date);
+    }
+
     public function test_only_staff_with_assign_permission_can_assign_developers(): void
     {
         [, $project] = $this->project();

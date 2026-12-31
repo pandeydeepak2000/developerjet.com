@@ -165,6 +165,34 @@ class AuthFlowTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_a_disabled_account_is_signed_out_on_its_next_request_and_nobody_else_is(): void
+    {
+        $user = User::factory()->create(['password' => 'Secret-1234567']);
+        $other = User::factory()->create();
+        $signIn = fn () => $this->post('/login', ['email' => $user->email, 'password' => 'Secret-1234567']);
+        $nextRequest = fn () => $this->app['auth']->forgetGuards(); // a new request reads the account again
+
+        $signIn()->assertRedirect('/dashboard');
+        $nextRequest();
+        $this->get('/dashboard/invoices')->assertOk();
+
+        foreach ([['get', '/dashboard/invoices'], ['post', '/dashboard/tickets'], ['get', '/'], ['getJson', '/dashboard/invoices']] as [$method, $url]) {
+            $user->forceFill(['is_active' => true])->save();
+            $nextRequest();
+            $signIn();
+            $user->forceFill(['is_active' => false])->save();
+            $nextRequest();
+            $response = $this->{$method}($url);
+            $method === 'getJson' ? $response->assertUnauthorized() : $response->assertRedirect(route('login'));
+            $nextRequest();
+            $this->assertGuest('web');
+        }
+
+        $signIn()->assertSessionHasErrors(['email' => 'These credentials do not match our records.']);
+        $this->assertGuest('web');
+        $this->actingAs($other)->get('/dashboard/invoices')->assertOk();
+    }
+
     public function test_login_is_throttled_after_repeated_failures(): void
     {
         $user = User::factory()->create(['password' => 'Secret-1234567']);

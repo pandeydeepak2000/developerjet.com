@@ -85,7 +85,8 @@ class ProjectController extends Controller
             $this->projects->history($project, 'Status changed to '.str_replace('_', ' ', $data['status']).'.', $request->user());
         }
 
-        $project->forceFill(['status' => $data['status'], 'summary' => $data['summary'] ?? $project->summary, 'due_date' => $data['due_date'] ?? $project->due_date])->save();
+        // A field that was sent blank is cleared; a field that was not sent stays as it is.
+        $project->forceFill(array_intersect_key($data, array_flip(['status', 'summary', 'due_date'])))->save();
         Audit::log('project.updated', $project);
 
         return back()->with('success', 'Project updated.');

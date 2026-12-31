@@ -9,6 +9,7 @@ use App\Models\ProductCategory;
 use App\Models\ResourceProfile;
 use App\Services\TaxService;
 use App\Support\Audit;
+use App\Support\StaffLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -116,26 +117,26 @@ class PlanController extends Controller
             'resource_profile_id' => ['nullable', 'exists:resource_profiles,id'],
             'vcpu' => ['nullable', 'integer', 'min:1', 'max:512'],
             'ram_gb' => ['nullable', 'integer', 'min:1', 'max:4096'],
-            'disk_gb' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'disk_gb' => StaffLimits::count(1),
             'bandwidth_tb' => ['nullable', 'integer', 'min:0', 'max:10000'],
-            'setup_fee' => ['nullable', 'numeric', 'min:0'],
-            'monthly' => ['nullable', 'numeric', 'min:0'],
-            'yearly' => ['nullable', 'numeric', 'min:0'],
+            'setup_fee' => StaffLimits::money(),
+            'monthly' => StaffLimits::money(),
+            'yearly' => StaffLimits::money(),
             'discount_percent' => ['nullable', 'integer', 'between:0,100'],
             'periods' => ['nullable', 'array'],
-            'periods.*.price' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'periods.*.price' => StaffLimits::money(),
             'periods.*.discount' => ['nullable', 'integer', 'between:0,100'],
-            'periods.*.setup' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'periods.*.setup' => StaffLimits::money(),
             'periods.*.currency' => ['nullable', 'in:INR'],
             'tax_class' => ['required', Rule::in(array_keys(TaxService::CLASSES))],
             'visibility' => ['required', 'in:public,hidden'],
-            'stock' => ['nullable', 'integer', 'min:0'],
+            'stock' => StaffLimits::count(max: StaffLimits::MAX_COUNT),
             'kind' => ['required', 'in:hosting,wordpress,laravel,web,seo,maintenance,ai_access,automation'],
             'fulfilment' => ['required', 'in:provisioned,quote'],
             'price_status' => ['required', 'in:pending,illustrative,approved'],
             'addon_ids' => ['nullable', 'array'],
             'addon_ids.*' => ['integer', 'exists:addons,id'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'sort_order' => StaffLimits::count(),
         ]);
 
         // Approving prices is a separate permission: others cannot flip a plan to "approved".

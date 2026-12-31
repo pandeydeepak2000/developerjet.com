@@ -29,8 +29,9 @@ class BusinessAccount
             $request->merge($request->input('billing_country') === 'IN' ? ['gstin' => $number] : ['tax_id' => $number]);
         }
         foreach (['gstin', 'tax_id'] as $field) {
-            if (filled($request->input($field))) {
-                $request->merge([$field => strtoupper(preg_replace('/\s+/', '', (string) $request->input($field)))]);
+            // Only text is cleaned up; anything else is left for the validation rules to refuse.
+            if (filled($number = $request->input($field)) && is_string($number)) {
+                $request->merge([$field => strtoupper(preg_replace('/\s+/', '', $number))]);
             }
         }
         // Only the number that fits the country counts: GSTIN in India, tax / VAT ID elsewhere.

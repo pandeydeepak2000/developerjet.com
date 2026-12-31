@@ -51,6 +51,33 @@ class StaffSecurityRegressionTest extends TestCase
         $this->assertTrue($super->fresh()->isSuperAccount());
     }
 
+    public function test_a_disabled_or_signed_out_staff_member_also_loses_the_client_view_they_opened(): void
+    {
+        $customer = $this->customer();
+        foreach (['disabled', 'signed out'] as $case) {
+            $admin = $this->staff();
+            $this->actingAs($admin)->withSession(['staff_reauth_at' => time()])->post(route('admin.users.impersonate', $customer))->assertRedirect(route('dashboard'));
+            $this->get('/dashboard/invoices')->assertOk();
+
+            if ($case === 'disabled') {
+                $admin->forceFill(['is_active' => false])->save();
+                $this->get('/admin/orders')->assertNotFound();
+            } else {
+                $this->post(route('admin.logout'))->assertRedirect();
+            }
+            $this->assertGuest('web');
+            $this->get('/dashboard/invoices')->assertRedirect(route('login'));
+        }
+
+        // Straight to a client page, without opening an admin page first.
+        $admin = $this->staff();
+        $this->actingAs($admin)->withSession(['staff_reauth_at' => time()])->post(route('admin.users.impersonate', $customer));
+        $admin->forceFill(['is_active' => false])->save();
+        $this->get('/dashboard/invoices')->assertRedirect(route('login'));
+        $this->assertGuest('web');
+        $this->assertTrue($customer->fresh()->is_active);
+    }
+
     public function test_staff_update_requires_reauthentication(): void
     {
         $super = $this->staff();

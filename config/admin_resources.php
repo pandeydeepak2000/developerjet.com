@@ -17,6 +17,7 @@ use App\Models\ServerPool;
 use App\Models\ServiceRequest;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\StaffLimits;
 
 /*
  | Declarative admin resources rendered by Admin\ResourceController (list + search + filter + pagination + forms).
@@ -31,7 +32,7 @@ return [
         'filters' => [['is_active', 'Active', ['1' => 'Active', '0' => 'Disabled']]],
     ],
     'categories' => [
-        'model' => ProductCategory::class, 'module' => 'categories', 'title' => 'Categories', 'search' => ['name', 'slug'],
+        'model' => ProductCategory::class, 'module' => 'categories', 'title' => 'Categories', 'search' => ['name', 'slug'], 'zero_when_blank' => ['sort_order'],
         'actions' => ['create', 'edit', 'delete'],
         'columns' => [['name', 'Name'], ['slug', 'Slug'], ['is_active', 'Active', 'bool'], ['sort_order', 'Order']],
         'fields' => [['name', 'Name', 'text', 'required|string|max:120'], ['slug', 'Slug', 'text', 'required|alpha_dash|max:80|unique'], ['description', 'Description', 'textarea', 'nullable|string|max:1000'], ['sort_order', 'Sort order', 'number', 'nullable|integer|min:0|max:999'], ['is_active', 'Active', 'checkbox', 'boolean']],
@@ -42,7 +43,7 @@ return [
         'actions' => ['create', 'edit', 'delete'],
         'columns' => [['name', 'Name'], ['price_minor', 'Price', 'money'], ['billing_type', 'Billing'], ['is_active', 'Active', 'bool']],
         'fields' => [['name', 'Name', 'text', 'required|string|max:120'], ['slug', 'Slug', 'text', 'required|alpha_dash|max:80|unique'], ['description', 'Description', 'textarea', 'nullable|string|max:1000'],
-            ['price_minor', 'Price (₹, blank = not yet priced)', 'money', 'nullable|numeric|min:0'], ['billing_type', 'Billing', 'select', 'required|in:recurring,one_time', ['recurring' => 'Recurring', 'one_time' => 'One time']], ['is_active', 'Active', 'checkbox', 'boolean']],
+            ['price_minor', 'Price (₹, blank = not yet priced)', 'money', StaffLimits::money()], ['billing_type', 'Billing', 'select', 'required|in:recurring,one_time', ['recurring' => 'Recurring', 'one_time' => 'One time']], ['is_active', 'Active', 'checkbox', 'boolean']],
     ],
     'providers' => [
         'model' => Provider::class, 'module' => 'servers', 'title' => 'Providers', 'search' => ['name', 'slug', 'supplier_reference'],
@@ -66,9 +67,9 @@ return [
         'columns' => [['provider.name', 'Provider'], ['label', 'Offer'], ['region', 'Region'], ['vcpu', 'vCPU'], ['ram_gb', 'RAM GB'], ['purchase_cost_minor', 'Our cost', 'money'], ['selling_price_minor', 'Selling ref.', 'money'], ['billing_period', 'Billing'], ['status', 'Status', 'badge']],
         'filters' => [['status', 'Status', ['draft' => 'Draft', 'approved' => 'Approved']]],
         'fields' => [['provider_id', 'Provider', 'select', 'required|exists:providers,id', null, [Provider::class, 'name']], ['label', 'Offer name', 'text', 'required|string|max:150'], ['region', 'Region', 'text', 'nullable|string|max:80'],
-            ['vcpu', 'vCPU', 'number', 'nullable|integer|min:0'], ['ram_gb', 'RAM (GB)', 'number', 'nullable|integer|min:0'], ['disk_gb', 'Storage (GB)', 'number', 'nullable|integer|min:0'],
+            ['vcpu', 'vCPU', 'number', StaffLimits::count()], ['ram_gb', 'RAM (GB)', 'number', StaffLimits::count()], ['disk_gb', 'Storage (GB)', 'number', StaffLimits::count(max: StaffLimits::MAX_COUNT)],
             ['billing_period', 'Billing period', 'select', 'required|in:monthly,quarterly,yearly', ['monthly' => 'Monthly', 'quarterly' => 'Quarterly', 'yearly' => 'Yearly']],
-            ['purchase_cost_minor', 'Purchase cost ₹ (internal only; blank = unknown)', 'money', 'nullable|numeric|min:0'], ['selling_price_minor', 'Reference selling price ₹ (blank = unknown)', 'money', 'nullable|numeric|min:0'],
+            ['purchase_cost_minor', 'Purchase cost ₹ (internal only; blank = unknown)', 'money', StaffLimits::money()], ['selling_price_minor', 'Reference selling price ₹ (blank = unknown)', 'money', StaffLimits::money()],
             ['status', 'Status', 'select', 'required|in:draft,approved', ['draft' => 'Draft', 'approved' => 'Approved']], ['notes', 'Notes', 'textarea', 'nullable|string|max:1000']],
     ],
     'servers' => [
@@ -79,15 +80,16 @@ return [
         'filters' => [['status', 'Status', ['available' => 'Available', 'assigned' => 'Assigned', 'maintenance' => 'Maintenance', 'retired' => 'Retired']], ['access_model', 'Access', ['unmanaged' => 'Self-hosted (root)', 'managed' => 'Restricted (legacy)']]],
         // Only the essentials are shown; fields listed under 'advanced' sit in a collapsed "More details" box.
         'advanced' => ['cpu_capacity', 'ram_capacity_gb', 'storage_capacity_gb', 'supplier_reference', 'location', 'ssh_port', 'role', 'access_model', 'architecture', 'os_name', 'purchase_cost_minor', 'billing_period', 'renewal_date', 'ssh_host_fingerprint', 'status'],
+        'zero_when_blank' => ['cpu_capacity', 'ram_capacity_gb', 'storage_capacity_gb'], // 0 = size unknown, taken from the plan
         'defaults' => ['ssh_port' => 22, 'ssh_user' => 'root'],
         'fields' => [['label', 'Server name (optional — the IP is used if blank)', 'text', 'nullable|string|max:120'], ['ip_address', 'IP address', 'text', 'required|ip'], ['provider_id', 'Supplier', 'select', 'nullable|exists:providers,id', null, [Provider::class, 'name']],
             ['supplier_reference', 'Supplier reference (order / VPS ID)', 'text', 'nullable|string|max:190'], ['location', 'Region', 'text', 'nullable|string|max:80'],
             ['ssh_port', 'SSH port', 'number', 'required|integer|between:1,65535'], ['ssh_user', 'SSH user', 'text', 'required|alpha_dash|max:40'], ['role', 'Role', 'select', 'required|in:customer_vps,shared,internal', ['customer_vps' => 'Customer VPS', 'shared' => 'Shared', 'internal' => 'Internal']],
             ['access_model', 'Access model', 'select', 'required|in:managed,unmanaged', ['unmanaged' => 'Self-hosted — customer gets SSH/root (all current products)', 'managed' => 'Restricted root (legacy, not sold)']],
-            ['cpu_capacity', 'vCPU (blank = taken from the order\'s plan)', 'number', 'nullable|integer|min:0|max:65535'], ['ram_capacity_gb', 'RAM GB (blank = from the plan)', 'number', 'nullable|integer|min:0|max:65535'], ['storage_capacity_gb', 'Disk GB (blank = from the plan)', 'number', 'nullable|integer|min:0|max:65535'],
+            ['cpu_capacity', 'vCPU (blank = taken from the order\'s plan)', 'number', StaffLimits::count()], ['ram_capacity_gb', 'RAM GB (blank = from the plan)', 'number', StaffLimits::count()], ['storage_capacity_gb', 'Disk GB (blank = from the plan)', 'number', StaffLimits::count()],
             ['architecture', 'CPU architecture', 'select', 'required|in:x86_64,aarch64', ['x86_64' => 'x86_64', 'aarch64' => 'aarch64 (not supported by recipes yet)']],
             ['os_name', 'Operating system', 'text', 'nullable|string|max:40'],
-            ['purchase_cost_minor', 'Purchase cost ₹ per billing period (internal only)', 'money', 'nullable|numeric|min:0'],
+            ['purchase_cost_minor', 'Purchase cost ₹ per billing period (internal only)', 'money', StaffLimits::money()],
             ['billing_period', 'Supplier billing period', 'select', 'required|in:monthly,quarterly,yearly', ['monthly' => 'Monthly', 'quarterly' => 'Quarterly', 'yearly' => 'Yearly']],
             ['renewal_date', 'Supplier renewal date (YYYY-MM-DD)', 'text', 'nullable|date_format:Y-m-d'],
             ['ssh_host_fingerprint', 'SSH host fingerprint (SHA256:…, optional)', 'text', 'nullable|string|max:120|regex:#^SHA256:[A-Za-z0-9+/]{43}=?$#'],
@@ -136,16 +138,16 @@ return [
             ['sla_resolution_hours', 'SLA resolution target in hours (blank = use priority defaults / none)', 'number', 'nullable|integer|min:1|max:2160']],
     ],
     'doc_categories' => [
-        'model' => DocCategory::class, 'module' => 'docs', 'title' => 'Doc categories', 'search' => ['name'], 'actions' => ['create', 'edit', 'delete'],
+        'model' => DocCategory::class, 'module' => 'docs', 'title' => 'Doc categories', 'search' => ['name'], 'zero_when_blank' => ['sort_order'], 'actions' => ['create', 'edit', 'delete'],
         'columns' => [['name', 'Name'], ['slug', 'Slug'], ['sort_order', 'Order']],
-        'fields' => [['name', 'Name', 'text', 'required|string|max:120'], ['slug', 'Slug', 'text', 'required|alpha_dash|max:80|unique'], ['sort_order', 'Sort order', 'number', 'nullable|integer|min:0']],
+        'fields' => [['name', 'Name', 'text', 'required|string|max:120'], ['slug', 'Slug', 'text', 'required|alpha_dash|max:80|unique'], ['sort_order', 'Sort order', 'number', StaffLimits::count()]],
     ],
     'docs' => [
-        'model' => DocArticle::class, 'module' => 'docs', 'title' => 'Documentation', 'search' => ['title', 'slug'], 'actions' => ['create', 'edit', 'delete'], 'with' => ['category'],
+        'model' => DocArticle::class, 'module' => 'docs', 'title' => 'Documentation', 'search' => ['title', 'slug'], 'zero_when_blank' => ['sort_order'], 'actions' => ['create', 'edit', 'delete'], 'with' => ['category'],
         'columns' => [['title', 'Title'], ['category.name', 'Category'], ['is_published', 'Published', 'bool'], ['updated_at', 'Updated', 'date']],
         'fields' => [['doc_category_id', 'Category', 'select', 'required|exists:doc_categories,id', null, [DocCategory::class, 'name']], ['title', 'Title', 'text', 'required|string|max:160'], ['slug', 'Slug', 'text', 'required|alpha_dash|max:120|unique'],
             ['excerpt', 'Excerpt', 'textarea', 'nullable|string|max:300'], ['meta_description', 'SEO meta description', 'text', 'nullable|string|max:200'], ['body', 'Body (Markdown)', 'textarea', 'required|string|max:60000'],
-            ['sort_order', 'Sort order', 'number', 'nullable|integer|min:0'], ['is_published', 'Published', 'checkbox', 'boolean']],
+            ['sort_order', 'Sort order', 'number', StaffLimits::count()], ['is_published', 'Published', 'checkbox', 'boolean']],
     ],
     'notifications' => [
         'model' => NotificationLog::class, 'module' => 'notifications', 'title' => 'Notification log', 'search' => ['event', 'dedupe_key'], 'actions' => [], 'row_action' => 'notification_retry',

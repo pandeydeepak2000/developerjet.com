@@ -10,6 +10,7 @@ use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\ResolveStaffPortal;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Http\Middleware\VerifyRecaptcha;
 use App\Services\OrderException;
 use Illuminate\Foundation\Application;
@@ -29,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web(append: [SecurityHeaders::class, AddFaqSchema::class, DropArrayQueryValues::class]);
+        $middleware->web(append: [SecurityHeaders::class, AddFaqSchema::class, DropArrayQueryValues::class, SignOutDisabledAccounts::class, BlockWritesWhileImpersonating::class]);
         // Reject requests whose Host header is not the configured app host (host-header poisoning of
         // generated URLs / reset links). Skipped for local/testing so dev and tests are unaffected.
         if (! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)) {

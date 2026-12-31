@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\BillingOpsController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Models\Addon;
 use App\Models\Department;
+use App\Models\ProductCategory;
 use App\Services\TicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -96,6 +99,93 @@ class AdminCompletenessTest extends TestCase
         $this->assertNotNull($order->fresh()->assigned_to);
         $this->post(route('admin.orders.assign', $order), ['assigned_to' => ''])->assertSessionHas('success');
         $this->assertNull($order->fresh()->assigned_to);
+    }
+
+    public function test_generic_resources_only_use_relations_that_exist(): void
+    {
+        foreach (config('admin_resources') as $key => $cfg) {
+            $relations = array_merge($cfg['with'] ?? [], array_map(fn ($c) => strstr($c[0], '.', true), array_filter($cfg['columns'], fn ($c) => str_contains($c[0], '.'))));
+            foreach (array_unique($relations) as $relation) {
+                $this->assertTrue((new $cfg['model'])->isRelation($relation), "{$key}: {$relation}");
+            }
+        }
+    }
+
+    public function test_every_number_staff_can_type_has_a_maximum_its_column_can_hold(): void
+    {
+        $fields = [];
+        foreach (config('admin_resources') as $key => $cfg) {
+            foreach ($cfg['fields'] ?? [] as $f) {
+                $fields["{$key}.{$f[0]}"] = [$f[2] === 'money' ? 100 : 1, explode('|', $f[3])];
+            }
+        }
+        foreach (SettingsController::schema() as $section) {
+            foreach ($section['fields'] as $f) {
+                $fields["settings.{$f[0]}"] = [1, is_array($f[3]) ? $f[3] : explode('|', $f[3])];
+            }
+        }
+        $big = ['disk_gb' => 4_294_967_295]; // unsigned int; the other counters are unsigned smallint (65,535)
+        $checked = 0;
+        foreach ($fields as $name => [$scale, $rules]) {
+            if (! array_intersect(['numeric', 'integer'], array_filter($rules, is_string(...)))) {
+                continue;
+            }
+            $limits = array_filter($rules, fn ($r) => is_string($r) && preg_match('/^(max|between):|^regex:/', $r));
+            $this->assertNotEmpty($limits, "{$name} has no maximum");
+            $field = substr(strrchr($name, '.'), 1);
+            foreach ($limits as $rule) {
+                if ($scale === 1 && ! str_starts_with($rule, 'regex') && ! str_starts_with($name, 'settings.')) {
+                    $this->assertLessThanOrEqual($big[$field] ?? 65535, (int) substr($rule, max(strrpos($rule, ','), strrpos($rule, ':')) + 1), $name);
+                }
+            }
+            $checked++;
+        }
+        $this->assertGreaterThan(30, $checked);
+
+        $this->actingAs($this->staff());
+        $addon = Addon::firstOrFail();
+        $data = ['name' => $addon->name, 'slug' => $addon->slug, 'billing_type' => $addon->billing_type, 'is_active' => 1];
+        $this->put('/admin/r/addons/'.$addon->id, $data + ['price_minor' => '100.50'])->assertSessionHas('success');
+        foreach (['999999999999999999999999', '1e30', '10000000.01', '-1'] as $value) {
+            $this->put('/admin/r/addons/'.$addon->id, $data + ['price_minor' => $value])->assertSessionHasErrors('price_minor');
+        }
+        $this->assertSame(10050, (int) $addon->fresh()->price_minor, 'refused, never cut to the maximum');
+
+        $plan = $this->approve('hermes-cli-launch');
+        $plan->update(['stock' => 5]);
+        $form = ['product_category_id' => $plan->product_category_id, 'name' => $plan->name, 'slug' => $plan->slug, 'tax_class' => 'standard', 'visibility' => 'public',
+            'kind' => 'hosting', 'fulfilment' => 'provisioned', 'price_status' => 'approved', 'is_active' => 1, 'monthly' => '1000', 'stock' => 5];
+        foreach (['monthly' => '999999999999999999999999', 'yearly' => '10000001', 'setup_fee' => '10000001', 'stock' => '2147483648', 'sort_order' => '65536', 'disk_gb' => '65536'] as $field => $value) {
+            $this->put(route('admin.plans.update', $plan), [$field => $value] + $form)->assertSessionHasErrors($field);
+        }
+        $this->assertSame([100000, 5], [(int) $plan->prices()->where('billing_interval', 'monthly')->value('amount_minor'), $plan->fresh()->stock]);
+    }
+
+    public function test_an_optional_number_can_be_cleared_and_a_blank_secret_is_kept(): void
+    {
+        $this->actingAs($this->staff());
+        $dep = Department::firstOrFail();
+        $dep->update(['sla_first_response_hours' => 4, 'sla_resolution_hours' => 8]);
+        $data = ['name' => $dep->name, 'slug' => $dep->slug, 'is_active' => 1];
+        $this->put('/admin/r/departments/'.$dep->id, $data)->assertSessionHas('success'); // not sent: kept
+        $this->assertSame(4, (int) $dep->fresh()->sla_first_response_hours);
+        $this->put('/admin/r/departments/'.$dep->id, $data + ['sla_first_response_hours' => '', 'sla_resolution_hours' => '6'])->assertSessionHas('success');
+        $this->assertNull($dep->fresh()->sla_first_response_hours);
+        $this->assertSame(6, (int) $dep->fresh()->sla_resolution_hours);
+
+        // "Blank = taken from the plan" is stored as 0 there; a stored password is never cleared by a blank field.
+        $server = $this->server(['ssh_credential' => 'root-secret', 'ssh_user' => 'root']);
+        $row = ['ip_address' => $server->ip_address, 'ssh_port' => 22, 'ssh_user' => 'root', 'role' => 'customer_vps', 'access_model' => 'unmanaged', 'architecture' => 'x86_64',
+            'billing_period' => 'monthly', 'status' => 'available', 'cpu_capacity' => '', 'ram_capacity_gb' => '', 'storage_capacity_gb' => '', 'ssh_credential' => ''];
+        $this->put('/admin/r/servers/'.$server->id, $row)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $server->refresh();
+        $this->assertSame([0, 0, 0], [(int) $server->cpu_capacity, (int) $server->ram_capacity_gb, (int) $server->storage_capacity_gb]);
+        $this->assertSame('root-secret', $server->ssh_credential);
+
+        $category = ProductCategory::firstOrFail();
+        $category->update(['sort_order' => 7]);
+        $this->put('/admin/r/categories/'.$category->id, ['name' => $category->name, 'slug' => $category->slug, 'sort_order' => '', 'is_active' => 1])->assertSessionHas('success');
+        $this->assertSame(0, (int) $category->fresh()->sort_order);
     }
 
     public function test_limited_roles_get_403_not_500_on_every_admin_page(): void

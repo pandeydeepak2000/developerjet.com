@@ -65,7 +65,7 @@ class SecurityRulesTest extends TestCase
             }
         }
         foreach ($route->parameterNames() as $name) {
-            $values[$name] = ['resource' => 'servers', 'action' => 'reboot', 'type' => 'orders'][$name] ?? 1;
+            $values[$name] = ['resource' => 'servers', 'action' => 'reboot', 'type' => 'orders', 'gateway' => 'razorpay'][$name] ?? 1;
             $type = $types[$name] ?? null;
             if ($type && is_subclass_of($type, Model::class)) {
                 Route::bind($name, function () use ($type) {
@@ -368,6 +368,67 @@ class SecurityRulesTest extends TestCase
 
         $this->assertSame('kept', session()->getOldInput('note'));
         $this->assertStringNotContainsString('TOP-SECRET-VALUE', json_encode(session()->all()));
+    }
+
+    public function test_viewing_as_a_client_blocks_every_write_on_the_whole_site(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $customer = $this->customer();
+        $admin = $this->staff();
+        $this->actingAs($admin)->withSession(['staff_reauth_at' => time()])->post(route('admin.users.impersonate', $customer))->assertRedirect(route('dashboard'));
+        $this->get('/cart')->assertOk();
+
+        $leave = ['admin.impersonation.exit', 'logout', 'admin.logout'];
+        $open = [];
+        $checked = 0;
+        foreach (Route::getRoutes() as $route) {
+            if (in_array('GET', $route->methods(), true) || ! in_array('web', $route->gatherMiddleware(), true) || in_array($route->getName(), $leave, true)
+                || str_starts_with($route->uri(), 'webhooks/') || str_starts_with($route->uri(), 'staff/')
+                || in_array('guest', $route->gatherMiddleware(), true)) {
+                continue; // guest and staff sign-in forms are not reachable while signed in; webhooks have no session
+            }
+            $url = route($route->getName(), $this->bindRouteParameters($route));
+            $status = $this->call($route->methods()[0], $url)->getStatusCode();
+            if ($status !== 403) {
+                $open[] = $route->methods()[0]." {$route->uri()} answered $status";
+            }
+            $checked++;
+        }
+        $this->assertSame([], $open);
+        $this->assertGreaterThan(130, $checked);
+
+        $this->post(route('admin.impersonation.exit'))->assertRedirect(route('admin.users.show', $customer));
+        $this->post(route('cart.store'), ['plan' => 'nope'])->assertStatus(302); // writing works again afterwards
+    }
+
+    public function test_an_array_in_any_field_of_the_account_and_contact_forms_is_a_validation_error(): void
+    {
+        $array = ['x' => ['y' => 'z']];
+        $business = ['account_type' => 'business', 'billing_company' => 'Co', 'billing_country' => 'IN', 'gstin' => '27AAAAA0000A1Z5'];
+        $check = function (string $method, string $url, array $data, array $fields, string $bag = 'default') use ($array) {
+            foreach ($fields as $field => $error) {
+                [$field, $error] = is_int($field) ? [$error, $error] : [$field, $error];
+                $this->call($method, $url, [$field => $array] + $data)->assertStatus(302)->assertSessionHasErrors($error, null, $bag);
+                $this->app['session']->flush();
+            }
+        };
+        // No limiter is switched off here: the automation form builds its limit key from the email field.
+        $check('POST', '/register', $this->signUp($business), ['email', 'phone_country' => 'phone', 'gstin']);
+        $check('POST', '/register', $this->signUp(['billing_country' => 'US'] + $business), ['tax_id']);
+        $check('POST', '/business-automation', ['email' => 'a@example.com', 'phone_country' => '+91', 'phone' => '9876543210'], ['form_token' => 'form']);
+        $token = fn () => encrypt(json_encode(['t' => time() - 60, 'id' => 'x']), false);
+        $check('POST', '/business-automation', ['form_token' => $token(), 'email' => 'a@example.com', 'phone' => '9876543210'], ['phone_country', 'email']);
+
+        $user = $this->customer(['password' => self::GOOD]);
+        foreach ([
+            ['PUT', '/dashboard/profile', ['name' => 'A', 'phone' => '9876543210'], 'phone_country', 'default'],
+            ['PUT', '/dashboard/profile/billing', ['billing_country' => 'IN'], 'gstin', 'billing'],
+            ['PUT', '/dashboard/profile/billing', ['billing_country' => 'US'], 'tax_id', 'billing'],
+            ['PUT', '/dashboard/profile/password', ['password' => 'Other-pass-98765', 'password_confirmation' => 'Other-pass-98765'], 'current_password', 'password'],
+        ] as [$method, $url, $data, $field, $bag]) {
+            $this->actingAs($user, 'web')->call($method, $url, [$field => $array] + $data)->assertStatus(302)->assertSessionHasErrors($field, null, $bag);
+        }
+        $this->actingAs($this->staff())->post('/admin/users', ['name' => 'A', 'email' => 'b@example.com', 'phone' => '9876543210', 'phone_country' => $array])->assertSessionHasErrors('phone_country');
     }
 
     public function test_production_sends_every_request_to_https(): void
