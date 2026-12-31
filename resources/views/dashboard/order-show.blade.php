@@ -50,6 +50,7 @@
                     @if ($order->tax_minor)<span class="pay-option__tag">GST included</span>@endif
                 </div>
             </div>
+            @include('partials.usdt-buttons', ['order' => $order])
             @if ($instructions = \App\Support\Setting::get('billing.payment_instructions'))<p class="muted">{!! nl2br(e($instructions)) !!}</p>@endif
             @if ($checkout && ! empty($checkout['payload']['checkout_url']))
                 {{-- Hosted payment page (Dodo Payments): paid only after our server re-checks it with the provider. --}}

@@ -7,9 +7,12 @@ use App\Services\InvoiceService;
 use App\Services\MailDeliveryService;
 use App\Services\OrderException;
 use App\Services\Recaptcha;
+use App\Services\Usdt\UsdtService;
 use App\Support\Audit;
 use App\Support\Setting;
 use App\Support\StaffSecurity;
+use App\Support\UsdtAddress;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -18,7 +21,26 @@ use Illuminate\View\View;
 class SettingsController extends Controller
 {
     /** @return array<string, array{title: string, note?: string, fields: array<int, array>}> */
-    public const SUPER_ONLY_SECTIONS = ['security', 'smtp', 'telegram'];
+    public const SUPER_ONLY_SECTIONS = ['security', 'smtp', 'telegram', 'usdt'];
+
+    private static function usdtAddress(string $network): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($network) {
+            if (! UsdtAddress::valid($network, (string) $value)) {
+                $fail('This is not a valid '.strtoupper($network).' address. Copy it again from your wallet with its capital and small letters. Never enter a private key or seed phrase.');
+            }
+        };
+    }
+
+    /** Asks each blockchain service one harmless question. Nothing is switched on or paid. */
+    public function testUsdt(Request $request, UsdtService $usdt): RedirectResponse
+    {
+        abort_unless($request->user()->isSuper(), 403, 'Only a Super Admin can test USDT.');
+        $lines = $usdt->test();
+        Audit::log('settings.usdt_test', null, ['ok' => ! in_array(false, array_column($lines, 'ok'), true)]);
+
+        return redirect()->to(self::sectionUrl('usdt'))->with(in_array(false, array_column($lines, 'ok'), true) ? 'error' : 'success', implode(' ', array_column($lines, 'text')));
+    }
 
     public static function schema(): array
     {
@@ -93,6 +115,14 @@ class SettingsController extends Controller
                 ['gateway.dodo.product_id', 'Pay-what-you-want product ID (e.g. pdt_…)', 'text', 'nullable|string|max:100|regex:/^[A-Za-z0-9_-]+$/'],
                 ['gateway.dodo.label', 'Name shown at checkout', 'text', 'nullable|string|max:80', null, 'Dodo Payments'],
             ]],
+            'usdt' => ['title' => 'USDT payments', 'note' => 'Off until you tick the box. Clients see only the networks with a saved address. Enter public receiving addresses only. Never type a private key or a seed phrase, here or anywhere else: this site never needs one. Use an address of a wallet you control, not a shared exchange address with a memo. After saving, press Test, then make one small real payment on each network before you tell clients. The server cron must run every minute.', 'fields' => [
+                ['usdt.enabled', 'Accept USDT for wallet funds and unpaid invoices', 'checkbox', 'nullable|boolean', null, false],
+                ['usdt.trc20.address', 'TRC20 (Tron) receiving address, starts with T', 'text', ['nullable', 'string', self::usdtAddress('trc20')]],
+                ['usdt.bep20.address', 'BEP20 (BNB Smart Chain) receiving address, starts with 0x', 'text', ['nullable', 'string', self::usdtAddress('bep20')]],
+                ['usdt.rate', '1 USD in INR', 'text', ['nullable', 'regex:/^\d{1,4}(\.\d{1,2})?$/', 'numeric', 'min:1']],
+                ['usdt.minimum', 'Minimum amount in INR (blank = none)', 'text', ['nullable', 'regex:/^\d{1,7}(\.\d{1,2})?$/']],
+                ['usdt.trongrid_key', 'TronGrid API key (optional, for higher limits)', 'secret', 'nullable|string|max:100|regex:/^[A-Za-z0-9-]+$/'],
+            ]],
             'telegram' => ['title' => 'Telegram alerts', 'fields' => array_merge([
                 ['telegram.bot_token', 'Bot token', 'secret', 'nullable|string|max:200'],
                 ['telegram.chat_id', 'Admin chat ID', 'text', 'nullable|string|max:60'],
@@ -136,7 +166,7 @@ class SettingsController extends Controller
     /** Settings tabs: key => [label, short description, section keys]. One tab is shown at a time. */
     public const GROUPS = [
         'business' => ['Business & invoices', 'Company details, invoice numbering, tax, sales contact and Google Analytics', ['company', 'tax', 'sales', 'analytics']],
-        'payments' => ['Payments', 'Razorpay, Dodo Payments and the customer wallet', ['razorpay', 'dodo']],
+        'payments' => ['Payments', 'Razorpay, Dodo Payments, USDT and the customer wallet', ['razorpay', 'dodo', 'usdt']],
         'billing' => ['Billing & renewals', 'Renewal invoices, reminders, grace period, cancellation', ['billing', 'lifecycle']],
         'email' => ['Email & alerts', 'SMTP email, Telegram alerts and email templates', ['smtp', 'telegram', 'templates']],
         'support' => ['Support', 'Ticket SLA targets and assignment emails', ['support']],
@@ -198,6 +228,7 @@ class SettingsController extends Controller
         $validator = Validator::make($this->flatten($request, $def), $rules);
         $data = $validator->validate();
 
+        $oldAddresses = $section === 'usdt' ? ['trc20' => Setting::get('usdt.trc20.address'), 'bep20' => Setting::get('usdt.bep20.address')] : [];
         $changed = [];
         foreach ($def['fields'] as $f) {
             [$key, , $type] = $f;
@@ -218,6 +249,11 @@ class SettingsController extends Controller
         }
 
         Audit::log('settings.updated', null, ['section' => $section, 'keys' => $changed]);
+        foreach ($oldAddresses as $network => $old) {
+            if ($old !== ($new = Setting::get("usdt.{$network}.address"))) {
+                Audit::log('settings.usdt_address_changed', null, ['network' => $network, 'old' => $old, 'new' => $new]);
+            }
+        }
 
         return redirect()->to(self::sectionUrl($section))->with('success', $def['title'].' saved.');
     }

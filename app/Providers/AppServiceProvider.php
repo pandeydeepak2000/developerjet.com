@@ -61,7 +61,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('staff-area', fn (Request $request) => Limit::perMinute(240)->by('staff-area|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // Sign-in, sign-up, codes, resets and checkout: each has its own counter (never shared with other routes).
-        foreach (['login' => 10, 'register' => 6, 'password-reset' => 5, 'otp' => 10, 'otp-resend' => 6, 'staff-login' => 20, 'checkout' => 20] as $name => $perMinute) {
+        foreach (['login' => 10, 'register' => 6, 'password-reset' => 5, 'otp' => 10, 'otp-resend' => 6, 'staff-login' => 20, 'checkout' => 20, 'usdt' => 6, 'usdt-status' => 20] as $name => $perMinute) {
             RateLimiter::for($name, fn (Request $request) => Limit::perMinute($perMinute)
                 ->by($name.'|'.$request->route()?->getName().'|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         }

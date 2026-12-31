@@ -36,6 +36,7 @@ class AdminNav
             ['Payments', 'admin.resource.index:payments', 'payments.view', 'admin/r/payments*'],
             ['Invoices', 'admin.resource.index:invoices', 'invoices.view', 'admin/r/invoices*'],
             ['Wallet', 'admin.wallet.index', 'wallet.view', 'admin/wallet*'],
+            ['USDT payments', 'admin.usdt.index', 'payments.view', 'admin/usdt*'],
             ['Renewals', 'admin.billing.index', 'subscriptions.view', 'admin/billing|admin/billing/*'],
             ['Subscriptions', 'admin.resource.index:subscriptions', 'subscriptions.view', 'admin/r/subscriptions*'],
             ['Billing checks', 'admin.billing-ops', 'invoices.view', 'admin/billing-ops*'],

@@ -41,7 +41,8 @@
 
             @if ($tab === 'payments')
                 @php $dodo = app(\App\Services\Payments\DodoGateway::class); @endphp
-                <div class="admin-stat-row admin-stat-row-3">
+                <div class="admin-stat-row">
+                    <div class="admin-stat"><span>USDT</span><strong>{{ ($usdtOn = app(\App\Services\Usdt\UsdtService::class)->networks()) ? 'On · '.strtoupper(implode(', ', array_keys($usdtOn))) : (\App\Support\Setting::bool('usdt.enabled') ? 'Enabled · address or rate missing' : 'Off') }}</strong></div>
                     <div class="admin-stat"><span>Razorpay</span><strong>{{ \App\Support\Setting::bool('gateway.razorpay.enabled') ? 'On · '.ucfirst((string) \App\Support\Setting::get('gateway.razorpay.mode', 'test')) : 'Off' }}</strong></div>
                     <div class="admin-stat"><span>Dodo Payments</span><strong>{{ $dodo->isAvailable() ? 'On · '.ucfirst($dodo->mode()) : (\App\Support\Setting::bool('gateway.dodo.enabled') ? 'Enabled · setup incomplete' : 'Off') }}</strong></div>
                     <div class="admin-stat"><span>Wallet</span><strong>Always on</strong></div>
@@ -90,6 +91,9 @@
             @foreach ($sections as $key => $def)
                 <section class="admin-card admin-settings-card" id="{{ $key }}">
                     <h2>{{ $def['title'] }}</h2>
+                    @if ($key === 'usdt' && auth()->user()->isSuper())
+                        <form method="POST" action="{{ route('admin.settings.usdt-test') }}" class="admin-inline-form">@csrf<button class="admin-btn admin-btn-quiet" type="submit">Test saved addresses</button></form>
+                    @endif
                     @isset($def['note'])
                         <details class="admin-help"><summary>Ye section kya karta hai?</summary><p>{{ $def['note'] }}</p></details>
                     @endisset

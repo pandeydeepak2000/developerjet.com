@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Support\Audit;
+use App\Support\InvoiceDocument;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -43,7 +44,7 @@ class WalletService
     {
         return DB::transaction(function () use ($user, $amountMinor, $method, $transactionId, $staff, $description, $meta) {
             $payment = PaymentReference::claim($transactionId, $method, $amountMinor, $user, 'wallet_topup', null, $staff);
-            $label = PaymentReference::METHODS[$method] ?? strtoupper($method);
+            $label = InvoiceDocument::gatewayLabel($method);
             $tx = $this->credit($user, $amountMinor, 'topup', "payment:{$payment->id}", $description ?? "Funds added by {$label}", $staff,
                 ['transaction_id' => $payment->reference, 'method' => $method] + $meta);
             $payment->update(['used_for_id' => $tx->id]);

@@ -5,6 +5,7 @@ use App\Services\Payments\PaymentService;
 use App\Services\RenewalService;
 use App\Services\ServerMonitor;
 use App\Services\TicketService;
+use App\Services\Usdt\UsdtService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -32,6 +33,11 @@ Artisan::command('support:sla-check', function (TicketService $tickets) {
 })->purpose('Flag support tickets that missed a configured SLA target (idempotent; does nothing when no SLA is configured)');
 
 Schedule::command('support:sla-check')->everyFifteenMinutes()->withoutOverlapping();
+// Reads the chain only while a USDT payment is open.
+Artisan::command('usdt:check', function (UsdtService $usdt) {
+    $this->info('Credited '.$usdt->checkAll().' USDT payment(s).');
+})->purpose('Look for confirmed USDT transfers of open requests and credit exact matches');
+Schedule::command('usdt:check')->everyMinute()->withoutOverlapping(10)->when(fn () => app(UsdtService::class)->hasWork());
 Schedule::command('payments:reconcile')->everyFifteenMinutes()->withoutOverlapping();
 // Idempotent: running more often is safe; reminders/invoices are created once per due date.
 Schedule::command('billing:run')->dailyAt('08:00')->withoutOverlapping();

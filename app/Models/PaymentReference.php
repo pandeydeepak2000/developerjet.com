@@ -27,7 +27,10 @@ class PaymentReference extends Model
     /** Spaces, dashes and letter case do not make a different transaction ID. */
     public static function key(string $reference): string
     {
-        return strtoupper((string) preg_replace('/[^A-Za-z0-9]+/', '', $reference));
+        $key = strtoupper((string) preg_replace('/[^A-Za-z0-9]+/', '', $reference));
+
+        // A blockchain transaction may be typed with or without "0x".
+        return preg_match('/^0X([0-9A-F]{64}.*)$/', $key, $m) ? $m[1] : $key;
     }
 
     /** Call inside the transaction that moves the money. */

@@ -18,6 +18,7 @@
             <label>Amount (₹)<input type="number" name="amount" min="1" max="1000000" step="0.01" required value="{{ old('amount', ctype_digit((string) request('amount')) && (int) request('amount') <= 1000000 ? (int) request('amount') : '') }}"></label>
             <div class="span-2"><button class="button-primary" type="submit">Continue</button></div>
         </form>
+        @include('partials.usdt-buttons')
         @unless ($chat)<p class="muted small">Our team will contact you with the payment details. You can also <a href="{{ route('dashboard.tickets.create') }}">open a support ticket</a>.</p>@endunless
     </div>
 

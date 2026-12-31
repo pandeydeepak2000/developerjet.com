@@ -27,6 +27,7 @@ use App\Http\Controllers\ServicePanelController;
 use App\Http\Controllers\ServicesController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Staff;
+use App\Http\Controllers\UsdtController;
 use App\Http\Controllers\WalletTopupController;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
@@ -135,6 +136,10 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
         Route::post('/services/{service}/reinstall', [ServicePanelController::class, 'reinstall'])->middleware('throttle:vps-sensitive')->name('dashboard.services.reinstall');
 
         Route::get('/wallet', [DashboardController::class, 'wallet'])->name('dashboard.wallet');
+        Route::post('/usdt', [UsdtController::class, 'store'])->middleware('throttle:usdt')->name('dashboard.usdt.store');
+        Route::get('/usdt/{usdt}', [UsdtController::class, 'show'])->name('dashboard.usdt.show');
+        Route::get('/usdt/{usdt}/status', [UsdtController::class, 'status'])->middleware('throttle:usdt-status')->name('dashboard.usdt.status');
+        Route::post('/usdt/{usdt}/sent', [UsdtController::class, 'sent'])->middleware('throttle:usdt')->name('dashboard.usdt.sent');
         Route::post('/wallet/topup', [WalletTopupController::class, 'store'])->middleware('throttle:10,1')->name('dashboard.wallet.topup');
 
         Route::get('/profile', [CustomerProfileController::class, 'show'])->name('dashboard.profile');
@@ -284,6 +289,9 @@ Route::prefix('admin')->group(function () {
         Route::get('/wallet/customers', [Admin\WalletController::class, 'customers'])->middleware('throttle:120,1')->name('admin.wallet.customers');
         Route::post('/wallet/topups/{topup}/approve', [Admin\WalletController::class, 'approve'])->name('admin.wallet.approve');
         Route::post('/wallet/topups/{topup}/reject', [Admin\WalletController::class, 'reject'])->name('admin.wallet.reject');
+        Route::get('/usdt', [Admin\UsdtController::class, 'index'])->name('admin.usdt.index');
+        Route::post('/usdt/{transfer}/approve', [Admin\UsdtController::class, 'approve'])->name('admin.usdt.approve');
+        Route::post('/usdt/{transfer}/reject', [Admin\UsdtController::class, 'reject'])->name('admin.usdt.reject');
         Route::post('/wallet/add-funds', [Admin\WalletController::class, 'addFunds'])->name('admin.wallet.add-funds');
         Route::post('/wallet/adjust', [Admin\WalletController::class, 'adjust'])->name('admin.wallet.adjust');
         Route::post('/orders/{order}/payment', [Admin\OrderController::class, 'recordPayment'])->name('admin.orders.payment');
@@ -320,6 +328,7 @@ Route::prefix('admin')->group(function () {
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('admin.settings.update');
         Route::post('/settings/test-smtp', [Admin\SettingsController::class, 'testSmtp'])->middleware('throttle:10,1')->name('admin.settings.test-smtp');
         Route::get('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'edit'])->name('admin.settings.staff-portal');
+        Route::post('/settings/usdt-test', [Admin\SettingsController::class, 'testUsdt'])->middleware('throttle:20,1')->name('admin.settings.usdt-test');
         Route::post('/settings/recaptcha', [Admin\SettingsController::class, 'recaptcha'])->middleware('throttle:20,1')->name('admin.settings.recaptcha');
         Route::post('/settings/invoice-number', [Admin\SettingsController::class, 'invoiceNumber'])->middleware('throttle:20,1')->name('admin.settings.invoice-number');
         Route::get('/settings/staff-portal/check', [Admin\StaffPortalSettingsController::class, 'check'])->middleware('throttle:60,1')->name('admin.settings.staff-portal.check');

@@ -70,6 +70,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'ssh_password', 'ssh_credential', 'root_password', 'root_password_confirmation', 'g-recaptcha-response',
             // Secret fields of Admin → Settings (SecurityRulesTest checks that none is missing).
             'gateway__razorpay__key_secret', 'gateway__razorpay__webhook_secret', 'gateway__dodo__api_key', 'gateway__dodo__webhook_secret',
-            'telegram__bot_token', 'smtp__password', 'security__recaptcha__secret_key',
+            'telegram__bot_token', 'smtp__password', 'security__recaptcha__secret_key', 'usdt__trongrid_key',
+            // Not secrets, but someone may paste a private key here by mistake.
+            'usdt__trc20__address', 'usdt__bep20__address',
         ]);
     })->create();
