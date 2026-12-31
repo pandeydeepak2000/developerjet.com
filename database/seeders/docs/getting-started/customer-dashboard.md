@@ -19,9 +19,9 @@ The menu on the left has three groups.
 | **Automation requests** | Follow your Business Automation requests and quotations. |
 | **AI API keys** | Keep your own AI provider keys in one place (only the last 4 characters are shown). |
 | **Subscriptions & renewals** | See renewal dates, pay a renewal, or ask to cancel at the end of the period. |
-| **Invoices** | Download PDF invoices for verified payments. |
+| **Invoices** | Open or download invoices for verified payments, and proformas for unpaid orders. |
 | **Payments** | See every payment attempt and its result. |
-| **Wallet** | See your balance and history, and request a top-up. |
+| **Wallet** | See your balance, search your history and add funds. |
 | **Support tickets** | Open and follow support tickets. |
 | **Profile & security** | Name, phone, password and the billing details printed on your invoices. |
 

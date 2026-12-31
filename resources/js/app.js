@@ -1,5 +1,3 @@
-import './bootstrap';
-
 // Mobile drawer. The drawer is a sibling of <header> (see layouts/app) so the header's backdrop-filter
 // cannot become its containing block. One listener set per page; state lives in aria-expanded.
 const menuToggle = document.querySelector('[data-menu-toggle]');

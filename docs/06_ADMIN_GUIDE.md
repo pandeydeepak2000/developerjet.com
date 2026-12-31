@@ -251,6 +251,9 @@ AI plans mein server nahi hota. Order page par 3 step dikhte hain:
 - **Transaction ID / UTR zaroori** hai aur har baar alag hona chahiye.
 - **Reason zaroori** hai (kam se kam 5 akshar). Ye audit log mein jaata hai.
 - Balance se zyada debit nahi hota.
+- Ek Transaction ID poore system mein **sirf ek baar** chalta hai (funds, request, adjustment, order payment). Dobara daaloge to system mana kar dega aur kuch nahi badlega.
+
+**USDT (default OFF):** Settings → Payments mein Super Admin apna public address, rate aur minimum daal ke ON karta hai. Sahi amount aaye to apne aap credit hota hai. Galat amount, dusra transfer ya late transfer **USDT** page par aapke approve/reject ka wait karta hai. Private key ya seed phrase kahin bhi mat daalo.
 
 **Neeche:** sab customers ke balance, aur wallet ki poori history: kisne kab kitna add kiya.
 
@@ -260,7 +263,7 @@ AI plans mein server nahi hota. Order page par 3 step dikhte hain:
 
 ![Payments](screens/admin/09-payments.jpg)
 
-**Invoices: saari invoices aur credit notes.** Har line ke saath PDF download. Ye bhi sirf padhne ke liye hai, kyunki invoice system khud banata hai.
+**Invoices: saari invoices aur credit notes.** Har line ke saath PDF download. Unpaid order ka **proforma** banta hai; number wala invoice sirf payment verify hone ke baad banta hai. Invoice khol ke `invoices.edit` permission wala staff unpaid proforma ke items/amount badal sakta hai. Paid invoice mein sirf text aur notes badalte hain, amount kabhi nahi.
 
 ![Invoices](screens/admin/10-invoices.jpg)
 
@@ -299,12 +302,12 @@ AI plans mein server nahi hota. Order page par 3 step dikhte hain:
 
 | Tab | Kya set hota hai |
 |---|---|
-| **Business & invoices** | Company naam, address, GSTIN, billing email, invoice prefix aur number, tax rates, sales phone, sales notification email |
-| **Payments** | Razorpay ON/OFF, test/live, key ID, key secret, webhook secret (webhook URL bhi yahin likha hai). Wallet hamesha ON |
+| **Business & invoices** | Company naam, address, GSTIN, billing email, GST aur non-GST seller details, agla invoice number (sirf aage badhta hai), tax rates, sales WhatsApp number (bina iske website par Contact Sales chat button nahi dikhta), sales notification email |
+| **Payments** | Razorpay ON/OFF, test/live, key ID, key secret, webhook secret (webhook URL bhi yahin likha hai). Wallet hamesha ON. USDT ON/OFF, addresses, rate aur minimum (sirf Super Admin) |
 | **Billing & renewals** | Due date se kitne din pehle invoice (7), reminders (7 aur 3 din pehle), overdue reminder, grace days (3), auto-suspend (OFF), suspend se pehle approval (ON), cancellation ke rules |
 | **Email & alerts** | SMTP (email server), Telegram bot, kaunse events par Telegram aaye, email templates. **Send a test** button se check karo |
 | **Support** | Urgent, high, normal aur low ticket ka jawab kitne ghante mein |
-| **Security & system** | Sab staff ke liye 2-step zaroori, provisioning mode, server ka max cost aur min margin |
+| **Security & system** | Sab staff ke liye 2-step zaroori, reCAPTCHA, provisioning mode, server ka max cost aur min margin |
 | **Staff login URL** | Staff login ka link badalna (sirf Super Admin, password + 2-step code ke saath) |
 
 - Password/secret wale fields **sirf likhne** ke liye hain. Khaali chhodo to purana value rehta hai, aur wo kabhi dikhta nahi.

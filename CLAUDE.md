@@ -60,6 +60,16 @@ Read first: `README.md` (documentation map), `docs/01_DEVELOPER_GUIDE.md`, `docs
 - Host keys use trust-on-first-use (pinned on first connect). Never log the server password (SshWorker redacts it).
 - Production needs `composer install` (phpseclib), `PROVISIONING_LIVE_ENABLED=true`, `PROVISIONING_WORKER=ssh`, and outbound port 22 from the host.
 
+## Phase 1 rules (2026-12-30)
+- Never commit wallet addresses, GSTIN, legal company name, company address, phone/WhatsApp numbers or client data: they are entered in Admin → Settings. The repository is public.
+- Transaction IDs go through `PaymentReference` (one use, system-wide). Wallet pays an order in full or not at all, without GST.
+- Numbered invoices are created only after a verified payment (`InvoiceService`); a paid invoice's amounts never change.
+- USDT stays off until the owner switches it on; only confirmed on-chain transfers credit money, never a typed transaction ID. Never accept or log a private key.
+- No phone number or address on public pages; sales links go through `SalesChat` and `/chat/sales`. Google tags load only after the cookie bar's Accept.
+- A new public page needs an entry in `config/seo_pages.php` and a link from another page (`SeoPagesTest`).
+- phpunit.xml forces the in-memory database with `force="true"` on `env` and `server`; keep both.
+- Refund wording must not change until the owner approves the draft.
+
 ## v0.7 notes (AI connectors / MCP, 2026-12-06)
 - Customer MCP server at `/mcp` (Bearer `djmcp_…`) and `/mcp/{token}`; routes in `routes/mcp.php`, loaded outside the `web` group in `bootstrap/app.php` (no session/CSRF). Code: `app/Services/Mcp/*`, `McpController`, `CustomerMcpController`, `Admin\McpController`. See docs/03 §15.
 - Every tool must stay scoped to the connection's `user_id`; never return secrets or private staff notes. Write tools need an explicit scope and are off by default.

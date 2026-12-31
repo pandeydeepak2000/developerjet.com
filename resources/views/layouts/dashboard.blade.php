@@ -9,7 +9,8 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Dashboard') · DeveloperJet</title>
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-mark.png') }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/icon-96.png') }}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') }}">
     @vite(['resources/css/app.css', 'resources/css/refine.css', 'resources/css/site.css', 'resources/css/app-theme.css', 'resources/js/app.js'])
     <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('dj-theme');if(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
     @stack('head')
@@ -49,7 +50,7 @@
     <div class="dash dash-app">
         <aside class="dash-nav app-side" id="app-side" aria-label="Account navigation">
             <div class="app-side__top">
-                <a class="app-brand" href="{{ route('dashboard') }}" aria-label="DeveloperJet client area"><img src="{{ asset('images/logo-mark.png') }}" alt="" width="36" height="36"><span><strong>DeveloperJet</strong><small>Client area</small></span></a>
+                <a class="app-brand" href="{{ route('dashboard') }}" aria-label="DeveloperJet client area"><img src="{{ asset('images/logo-mark.webp') }}" alt="" width="36" height="36"><span><strong>DeveloperJet</strong><small>Client area</small></span></a>
                 <button class="app-side__close" type="button" aria-label="Close menu" data-app-close><x-icon name="x" :size="22" /></button>
             </div>
             <div class="dash-profile">
@@ -83,7 +84,7 @@
         <div class="app-main">
             <header class="app-top">
                 <button class="app-top__menu" type="button" aria-controls="app-side" aria-expanded="false" aria-label="Open menu" data-app-menu><x-icon name="menu" :size="22" /></button>
-                <a class="app-top__brand" href="{{ route('dashboard') }}" aria-label="DeveloperJet dashboard"><img src="{{ asset('images/logo-mark.png') }}" alt="" width="30" height="30"></a>
+                <a class="app-top__brand" href="{{ route('dashboard') }}" aria-label="DeveloperJet dashboard"><img src="{{ asset('images/logo-mark.webp') }}" alt="" width="30" height="30"></a>
                 <nav class="app-top__crumbs" aria-label="Breadcrumb"><a href="{{ route('dashboard') }}">Dashboard</a>@unless (request()->routeIs('dashboard'))<span aria-hidden="true">/</span><span aria-current="page">@yield('title')</span>@endunless</nav>
                 <div class="app-top__actions">
                     @include('partials.theme-toggle', ['key' => 'dj-theme'])

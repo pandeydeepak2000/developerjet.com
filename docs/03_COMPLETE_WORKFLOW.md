@@ -39,9 +39,13 @@ Yearly price = 12 × monthly (owner decision: no yearly discount). Quarterly and
 ## 4. Payments and orders
 
 - Razorpay: server-created order, checkout signature and webhook signature verified, idempotent event log, `payments:reconcile` every 15 minutes settles captured payments the browser missed. Refunds are recorded manually (no gateway refund API). PTSure was removed.
-- Wallet: append-only ledger, never negative, top-up requests verified by staff, idempotent references.
+- Wallet: append-only ledger, never negative. An order is paid from the wallet in full or not at all, and carries no GST. Money added to a wallet has no GST and gets a wallet invoice outside the tax invoice series.
+- Every bank/UPI/USDT transaction ID can be used once across added funds, requests, adjustments and manual order payments (`payment_references`, unique key). A refused ID changes nothing.
+- Staff can record an exact manual payment for an order (`payments.approve`). An amount that differs from the total is refused.
+- USDT (off by default; Admin → Settings → Payments, Super Admin only): the client gets an address and a unique exact amount at the saved rate. `usdt:check` (every minute, only while requests are open) reads the TRC20 and BEP20 chains for confirmed transfers of the real USDT contract to that address. Exact match = credited once; any other amount, a second transfer or a late one waits for staff under Admin → USDT. A transaction ID typed by a client never credits anything. Private keys are never asked for or stored.
 - Order states: draft → pending_payment → paid → awaiting_provisioning (shown as "Waiting for setup") → provisioning → active. Side paths: failed (retryable), cancelled, refund_pending, refunded. Invalid jumps are rejected; every change is in the order timeline.
-- Invoices only for paid orders, atomic numbering with configurable prefix, PDF, credit notes for refunds.
+- Invoices: an unpaid order has a proforma. The numbered invoice (one series, starts at 200001 unless changed, moves forward only, no gaps from cancelled orders) is created when the payment is verified. A client with a GSTIN gets the GST seller details, everyone else the normal seller details; both are entered in Admin → Settings only. A paid invoice is a fixed snapshot: staff with `invoices.edit` may change text and notes, never amounts. Editing an unpaid proforma recalculates the total; a payment already opened for the old total is held for review.
+- Dates on new invoices are Asia/Kolkata; older invoices keep their date.
 
 ![Order and payment states](diagrams/payment-states.svg)
 

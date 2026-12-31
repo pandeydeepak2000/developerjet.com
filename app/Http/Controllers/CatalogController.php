@@ -30,7 +30,7 @@ class CatalogController extends Controller
     {
         return view('pages.plans', [
             'categories' => ProductCategory::where('is_active', true)->whereNotIn('slug', Features::hiddenCategories())
-                ->with(['plans' => fn ($q) => $q->active()->with(['prices', 'resourceProfile'])])
+                ->with(['plans' => fn ($q) => $q->active()->with(['prices', 'resourceProfile', 'category'])])
                 ->orderBy('sort_order')->get(),
             'families' => ProductFamilies::all(),
         ]);

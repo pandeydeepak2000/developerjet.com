@@ -1,6 +1,21 @@
 @extends('layouts.app')
 
 @section('title', $article->title.' — Documentation')
+@section('breadcrumb', $article->title)
+@push('head')
+    <script type="application/ld+json">{!! json_encode(array_filter([
+        '@context' => 'https://schema.org',
+        '@type' => 'Article',
+        'headline' => $article->title,
+        'description' => $article->excerpt,
+        'image' => config('seo.canonical_root').'/'.config('seo.og_image'),
+        'datePublished' => $article->created_at?->toIso8601String(),
+        'dateModified' => $article->updated_at?->toIso8601String(),
+        'mainEntityOfPage' => config('seo.canonical_root').'/docs/'.$article->slug,
+        'author' => ['@type' => 'Organization', 'name' => config('seo.site_name'), 'url' => config('seo.canonical_root').'/'],
+        'publisher' => ['@type' => 'Organization', 'name' => config('seo.site_name'), 'logo' => ['@type' => 'ImageObject', 'url' => config('seo.canonical_root').'/images/logo.png']],
+    ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+@endpush
 @section('meta_description', $article->meta_description ?? \Illuminate\Support\Str::limit($article->excerpt ?? strip_tags($html), 155))
 
 @push('head')

@@ -51,8 +51,8 @@ Find your problem below. Each fix links to the full guide.
 | Problem | Fix |
 | --- | --- |
 | No renewal reminder | Check spam and your account email. The renewal date is on the service page. [Billing and renewals](/docs/billing-and-renewals) |
-| Wallet top-up still pending | Verification is manual; include a payment reference. [Invoices and wallet](/docs/invoices-and-wallet) |
-| Invoice missing | Invoices exist only for verified payments. Check the order status. |
+| Wallet top-up still pending | Verification is manual; send our team the transaction ID of your payment. [Invoices and wallet](/docs/invoices-and-wallet) |
+| Invoice missing | Numbered invoices exist only for verified payments; an unpaid order has a proforma. Check the order status. |
 
 ## Still stuck?
 

@@ -8,7 +8,8 @@
     <meta name="theme-color" content="#0B1736">
     @include('partials.seo-head')
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-mark.png') }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/icon-96.png') }}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') }}">
     @vite(['resources/css/app.css', 'resources/css/refine.css', 'resources/css/site.css', 'resources/js/app.js'])
     <script>document.documentElement.classList.add('js');</script>
     @stack('head')
@@ -25,7 +26,7 @@
     <header class="dj-header" data-header>
         <div class="dj-container dj-header__bar">
             <a class="dj-brand" href="{{ route('home') }}" aria-label="DeveloperJet home">
-                <img src="{{ asset('images/logo.png') }}" alt="DeveloperJet" width="142" height="40">
+                <img src="{{ asset('images/logo.webp') }}" alt="DeveloperJet" width="142" height="40">
             </a>
 
             <nav class="dj-nav" aria-label="Main navigation">
@@ -133,7 +134,7 @@
         <div class="dj-container">
             <div class="dj-footer__top">
                 <div class="dj-footer__brand">
-                    <a href="{{ route('home') }}" aria-label="DeveloperJet home"><img src="{{ asset('images/logo.png') }}" alt="DeveloperJet" width="156" height="44"></a>
+                    <a href="{{ route('home') }}" aria-label="DeveloperJet home"><img src="{{ asset('images/logo.webp') }}" alt="DeveloperJet" width="156" height="44"></a>
                     <p>AI agents, automation and developer tools on dedicated VPS servers — set up by our team, billed and supported in one place.</p>
                     @php
                         // No phone number, address or GSTIN on the website (owner rule 2026-12-30): those are printed on invoices only.

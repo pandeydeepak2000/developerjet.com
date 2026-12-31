@@ -16,6 +16,12 @@
     $seoIndexable = ! str_contains($seoRobots, 'noindex');
     $seoRoot = config('seo.canonical_root');
     $seoPath = trim(request()->path(), '/');
+    // Title and description from the keyword map, when the page is in it (config/seo_pages.php). Never for a search result.
+    $seoMap = request()->query('q') ? null : config('seo_pages')['/'.$seoPath] ?? null;
+    if ($seoMap) {
+        $seoTitle = $seoMap[1];
+        $seoDescription = $seoMap[2] ?? $seoDescription;
+    }
     $seoCanonical = $seoRoot.($seoPath === '' ? '/' : '/'.$seoPath);
     $seoImage = $seoRoot.'/'.ltrim(config('seo.og_image'), '/');
     $seoIsHome = request()->routeIs('home');
@@ -34,7 +40,7 @@
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ $seoSite }}">
     <meta property="og:locale" content="en_IN">
-    <meta property="og:title" content="{{ $seoPlain($seoPageTitle) }}">
+    <meta property="og:title" content="{{ $seoPlain($seoMap ? $seoTitle : $seoPageTitle) }}">
     <meta property="og:description" content="{{ $seoPlain($seoDescription) }}">
     <meta property="og:url" content="{{ $seoCanonical }}">
     <meta property="og:image" content="{{ $seoImage }}">
@@ -42,7 +48,7 @@
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="{{ $seoSite }}">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{{ $seoPlain($seoPageTitle) }}">
+    <meta name="twitter:title" content="{{ $seoPlain($seoMap ? $seoTitle : $seoPageTitle) }}">
     <meta name="twitter:description" content="{{ $seoPlain($seoDescription) }}">
     <meta name="twitter:image" content="{{ $seoImage }}">
 @if ($seoIndexable)
@@ -63,9 +69,15 @@
         ['@type' => 'WebSite', '@id' => $seoRoot.'/#website', 'name' => $seoSite, 'url' => $seoRoot.'/', 'publisher' => ['@id' => $seoRoot.'/#organization']],
     ]]) !!}</script>
 @else
-    <script type="application/ld+json">{!! $seoJson(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
-        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $seoRoot.'/'],
-        ['@type' => 'ListItem', 'position' => 2, 'name' => $seoPlain($seoPageTitle), 'item' => $seoCanonical],
-    ]]) !!}</script>
+@php
+    $seoSection = ['docs' => ['Documentation', '/docs'], 'compare' => ['Compare products', '/compare'], 'services' => ['Digital services', '/digital-services']][explode('/', $seoPath)[0]] ?? null;
+    $seoCrumbs = [['Home', $seoRoot.'/']];
+    if ($seoSection && str_contains($seoPath, '/')) {
+        $seoCrumbs[] = [$seoSection[0], $seoRoot.$seoSection[1]];
+    }
+    $seoCrumbs[] = [$seoPlain(trim($__env->yieldContent('breadcrumb')) ?: $seoPageTitle), $seoCanonical];
+@endphp
+    <script type="application/ld+json">{!! $seoJson(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => array_map(
+        fn ($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]], $seoCrumbs, array_keys($seoCrumbs))]) !!}</script>
 @endif
 @endif

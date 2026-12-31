@@ -79,15 +79,13 @@
 .dj-app .app-content { animation: dj-c-in .35s var(--c-ease) both; }
 .dj-app .dash-head h1 { color: var(--c-text); letter-spacing: -.02em; background: linear-gradient(135deg, var(--c-text) 45%, var(--c-accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .dj-app .dash-head p { color: var(--c-muted); }
-.dj-app .panel, .dj-app .dash-card, .dj-app .dash-stat, .dj-app .dash-service-card, .dj-app .svc-stat, .dj-app .usage-card, .dj-app .action-card, .dj-app .svc-tabs, .dj-app .dash-empty, .dj-app .sales-card, .dj-app .section-shell {
+.dj-app .panel, .dj-app .dash-card, .dj-app .dash-stat, .dj-app .svc-stat, .dj-app .usage-card, .dj-app .action-card, .dj-app .svc-tabs, .dj-app .dash-empty, .dj-app .sales-card, .dj-app .section-shell {
     background: var(--c-card); border-color: var(--c-line); color: var(--c-text); box-shadow: var(--c-shadow); border-radius: 16px;
 }
-.dj-app .panel, .dj-app .dash-card, .dj-app .dash-stat, .dj-app .dash-service-card, .dj-app .svc-stat { animation: dj-c-rise .4s var(--c-ease) both; }
+.dj-app .panel, .dj-app .dash-card, .dj-app .dash-stat, .dj-app .svc-stat { animation: dj-c-rise .4s var(--c-ease) both; }
 .dj-app .dash-stat:nth-child(2), .dj-app .svc-stat:nth-child(2) { animation-delay: .05s; }
 .dj-app .dash-stat:nth-child(3), .dj-app .svc-stat:nth-child(3) { animation-delay: .1s; }
 .dj-app .dash-stat:nth-child(4), .dj-app .svc-stat:nth-child(4) { animation-delay: .15s; }
-.dj-app .dash-service-card { transition: transform .2s var(--c-ease), box-shadow .2s var(--c-ease), border-color .2s; }
-.dj-app .dash-service-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c-accent) 40%, var(--c-line)); }
 .dj-app .dash-stat__icon, .dj-app .dash-service__icon, .dj-app .dash-empty__icon { background: linear-gradient(135deg, var(--c-accent), var(--c-accent-2)); color: #fff; }
 .dj-app h1, .dj-app h2, .dj-app h3, .dj-app h4 { color: var(--c-text); }
 .dj-app .muted, .dj-app small, .dj-app .field-hint, .dj-app .kv dt { color: var(--c-muted); }
@@ -160,8 +158,8 @@
 @keyframes dj-c-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dj-c-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-    .dj-app .app-content, .dj-app .panel, .dj-app .dash-card, .dj-app .dash-stat, .dj-app .dash-service-card, .dj-app .svc-stat { animation: none !important; }
-    .dj-app .dash-app .dash-nav nav a:hover, .dj-app .button-primary:hover, .dj-app .dash-service-card:hover { transform: none; }
+    .dj-app .app-content, .dj-app .panel, .dj-app .dash-card, .dj-app .dash-stat, .dj-app .svc-stat { animation: none !important; }
+    .dj-app .dash-app .dash-nav nav a:hover, .dj-app .button-primary:hover { transform: none; }
 }
 
 /* Theme toggle (shared look with the admin) */

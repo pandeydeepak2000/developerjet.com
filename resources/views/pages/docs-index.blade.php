@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $results !== null ? 'Search: '.$term.' — Documentation' : 'Documentation')
+@section('robots', $results !== null ? 'noindex, follow' : '')
 @section('meta_description', 'DeveloperJet documentation: account and sign-in, plans and checkout, billing and renewals, product guides, service access, custom domains, SSH security and support.')
 
 @push('head')

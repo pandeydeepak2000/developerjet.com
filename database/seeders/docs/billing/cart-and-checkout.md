@@ -36,7 +36,7 @@ After payment our team adds a server to your order (**Awaiting VPS assignment**)
 
 Open the order from **Dashboard → Orders**:
 
-- **Pay** — complete payment for an unpaid order.
+- **Pay** — complete payment for an unpaid order, online or from your wallet when the balance covers the whole order.
 - **Cancel order** — cancel an order that has not been paid. Any wallet funds reserved for it are returned to your wallet.
 
 > **Warning:** A paid order cannot be cancelled from the dashboard. Open a Billing ticket to request a refund. See the Refund Policy for eligibility.

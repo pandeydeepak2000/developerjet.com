@@ -37,6 +37,7 @@
                 <h2 id="matrix-title">Every product side by side</h2>
             </div>
             @include('partials.product-matrix', ['keys' => array_keys(config('product_matrix.products')), 'current' => null, 'matrix' => config('product_matrix')])
+            <p class="dj-muted">Hosting an AI application of your own? See <a href="{{ route('ai-app-hosting') }}">AI Application Hosting</a>.</p>
         </div>
     </section>
     <x-cta variant="hosting" />

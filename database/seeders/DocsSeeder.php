@@ -35,6 +35,12 @@ class DocsSeeder extends Seeder
 
     /** sha1 of every article body shipped by earlier versions of this seeder (v0.1 starter content). */
     public const SHIPPED_BODY_HASHES = [
+        // 2026-12-30: wallet, invoice and payment articles before proformas, one-use transaction IDs and USDT.
+        '77d7187c8fd9d29521e9b63fa72950e66aec718b',
+        '2754ee29dee3bcd038e368d3336d385bc6fa49ee',
+        '691e2bf94a32e0defdad845027a7c8341b1cb984',
+        'c3ed921f0117d9ec5ed63f2f4367a65239ae1b3f',
+        'd0b0ba1da3444fcace6f507f4317257a53dc4c44',
         // 2026-12-04: openclaw and hermes-workspace before the automatic install (login token / Workspace password).
         '397f7ba7057e7af8338ebecd3051bc43b09cdaa3', '9f79510211bbb9b2b0cee4ad269c0b2985c70bde',
         '3724b132d37f18c56fa5b01083b4ac33c6ed7b1c', // products/nodejs-hosting before 2026-12-04 (git clone into a non-empty folder)

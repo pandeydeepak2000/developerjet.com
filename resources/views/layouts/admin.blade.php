@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Admin') · DeveloperJet Admin</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-mark.png') }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/icon-96.png') }}">
     @vite(['resources/css/app.css', 'resources/css/refine.css', 'resources/css/site.css', 'resources/css/admin.css', 'resources/css/admin-theme.css', 'resources/js/app.js'])
     <script>try{var t=localStorage.getItem('dj-admin-theme');if(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
@@ -23,7 +23,7 @@
 <div class="admin-shell">
     <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin navigation">
         <button class="admin-sidebar__close" type="button" aria-label="Close navigation" data-admin-close><x-icon name="x" :size="20" /></button>
-        <a class="admin-brand" href="{{ route('admin.dashboard') }}"><img src="{{ asset('images/logo-mark.png') }}" alt="" width="32" height="32"> <span>DeveloperJet <small>Admin</small></span></a>
+        <a class="admin-brand" href="{{ route('admin.dashboard') }}"><img src="{{ asset('images/logo-mark.webp') }}" alt="" width="32" height="32"> <span>DeveloperJet <small>Admin</small></span></a>
         <nav class="admin-nav">
             @foreach ($sections as $section)
                 <a href="{{ $section['href'] }}" @if ($section['active']) aria-current="page" @endif>
