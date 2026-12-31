@@ -21,6 +21,7 @@
             ['Are backups included?', 'No. Every plan is self-hosted: after setup the server and your data are yours to look after. Contact our sales team if you want a backup plan.'],
             ['Are the prices on the website final?', 'Some plans show indicative INR prices that are confirmed before you order. Plans whose pricing has not been approved say “Pricing to be confirmed” and cannot be ordered yet.'],
             ['How do renewals work?', 'We email you before a renewal is due and create a renewal order for you to pay. Stored payment details are never charged automatically.'],
+            [\App\Support\RefundPolicy::VPS_QUESTION, \App\Support\RefundPolicy::VPS],
         ];
     @endphp
 

@@ -182,7 +182,7 @@ Suspend aur Reinstall ke liye `servers.edit` permission bhi chahiye.
 
 - **Billing card:** items, discount, tax, wallet se kitna kata, total, billing naam/phone/GSTIN, payment attempts, invoice PDF.
 - **Cancel order:** sirf unpaid order, reason zaroori.
-- **Refund:** order page par ab "Request refund" box nahi hai (refund offer nahi karte). Agar koi purana order pehle se *refund pending* hai, to wahi **Complete refund** / **Withdraw refund request** dikhte hain.
+- **Refund:** order page par ab "Request refund" box nahi hai. Niyam (2026-12-31): VPS active hone se pehle client poora refund maang sakta hai, active hone ke baad nahi. Agar koi purana order pehle se *refund pending* hai, to wahi **Complete refund** / **Withdraw refund request** dikhte hain.
 - **Timeline:** order ki poori kahani. **Add note** se note likho; "Internal" tick ho to client ko nahi dikhta.
 
 ### AI All-Access order

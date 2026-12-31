@@ -8,7 +8,7 @@
         <span class="eyebrow">Clear from the start</span>
         <h1>Our refund <span>policy.</span></h1>
         <p>We want you to know what to expect before choosing a digital service or VPS plan.</p>
-        <span class="legal-updated">Last updated: October 2026</span>
+        <span class="legal-updated">Last updated: December 2026</span>
     </section>
 
     <section class="refund-statement-section section-shell">
@@ -16,7 +16,11 @@
             <span class="refund-symbol">↗</span>
             <span class="eyebrow">Please note</span>
             <h2>Activated digital services and VPS plans are non-refundable.</h2>
-            <p>Once a digital service is activated or a VPS has been provisioned and set up for your plan, the purchase is non-refundable.</p>
+            <p>Once a digital service is activated, the purchase is non-refundable.</p>
+            <p>{{ \App\Support\RefundPolicy::VPS }}</p>
+            @if ($vpsProducts = \App\Support\RefundPolicy::vpsProducts())
+                <p>This applies to every product that runs on a VPS: {{ implode(', ', $vpsProducts) }}.</p>
+            @endif
         </div>
         <div class="refund-side-note">
             <span class="refund-side-icon">i</span>
@@ -28,7 +32,7 @@
 
     <section class="refund-help-section section-shell">
         <div><span class="eyebrow">Something doesn’t look right?</span><h2>We’re happy to <span>look into it.</span></h2></div>
-        <div class="refund-help-copy"><p>If you believe you were charged in error or have an issue with activation or VPS setup, contact us as soon as possible. We’ll review the details and help resolve the issue. This does not create an exception to the non-refundable policy for activated digital services or provisioned VPS plans.</p><div class="refund-contact-actions"><a class="button-primary" {{ \App\Support\SalesChat::attrs('help with a billing or activation issue') }}>Message our team <span aria-hidden="true">↗</span></a></div></div>
+        <div class="refund-help-copy"><p>If you believe you were charged in error or have an issue with activation or VPS setup, contact us as soon as possible. We’ll review the details and help resolve the issue. This does not create an exception to the non-refundable policy for activated digital services or active VPS plans.</p><div class="refund-contact-actions"><a class="button-primary" {{ \App\Support\SalesChat::attrs('help with a billing or activation issue') }}>Message our team <span aria-hidden="true">↗</span></a></div></div>
     </section>
 
     <x-page-details

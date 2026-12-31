@@ -175,6 +175,9 @@
                     <div class="flash flash-info" role="note"><strong>Pricing pending approval.</strong> These prices are illustrative, so online purchase is not enabled for this cart yet. Contact Sales to proceed.</div>
                 @endunless
                 <label class="choice"><input type="checkbox" name="accept_terms" value="1" required> <span>I accept the <a href="{{ route('terms') }}" target="_blank" rel="noopener">Terms</a> and <a href="{{ route('refund') }}" target="_blank" rel="noopener">Refund Policy</a>.</span></label>
+                @if (collect($summary['lines'])->contains(fn ($l) => $l['plan']->kind === 'hosting'))
+                    <p class="muted small">{{ \App\Support\RefundPolicy::VPS }}</p>
+                @endif
                 @if ($approved && $summary['unavailable'] === 0)
                     <button class="auth-submit" type="submit" data-place-order>Place order</button>
                     <p class="muted small" data-wallet-short-hint hidden>Add funds to your wallet, or choose online payment, to place this order.</p>

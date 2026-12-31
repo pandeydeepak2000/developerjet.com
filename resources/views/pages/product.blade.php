@@ -269,7 +269,7 @@
             </div>
             <div>
                 <div class="dj-faq">
-                    @foreach ($page['faq'] as [$q, $a])
+                    @foreach ([...$page['faq'], ...(collect($plans)->contains('kind', 'hosting') ? [[\App\Support\RefundPolicy::VPS_QUESTION, \App\Support\RefundPolicy::VPS]] : [])] as [$q, $a])
                         <details class="dj-faq__item" @if ($loop->first) open @endif>
                             <summary>{{ $q }} <x-icon name="chevron-down" :size="20" /></summary>
                             <p>{{ $a }}</p>

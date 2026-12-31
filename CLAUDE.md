@@ -68,7 +68,7 @@ Read first: `README.md` (documentation map), `docs/01_DEVELOPER_GUIDE.md`, `docs
 - No phone number or address on public pages; sales links go through `SalesChat` and `/chat/sales`. Google tags load only after the cookie bar's Accept.
 - A new public page needs an entry in `config/seo_pages.php` and a link from another page (`SeoPagesTest`).
 - phpunit.xml forces the in-memory database with `force="true"` on `env` and `server`; keep both.
-- Refund wording must not change until the owner approves the draft.
+- VPS refund rule (owner, 2026-12-31): full refund until the VPS is active, non-refundable afterwards; one text in `App\Support\RefundPolicy`. The wording for AI All-Access and digital services must not change until the owner approves it.
 
 ## v0.7 notes (AI connectors / MCP, 2026-12-06)
 - Customer MCP server at `/mcp` (Bearer `djmcp_…`) and `/mcp/{token}`; routes in `routes/mcp.php`, loaded outside the `web` group in `bootstrap/app.php` (no session/CSRF). Code: `app/Services/Mcp/*`, `McpController`, `CustomerMcpController`, `Admin\McpController`. See docs/03 §15.

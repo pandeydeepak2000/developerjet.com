@@ -77,6 +77,8 @@ class DocsSeeder extends Seeder
         '3ba356fb530f62bde7ca31fcad67be00bf497d53', '51cb5b60f8ffba70749ddb7aad5524b7d36f4141', '20946efacd72b5ee3147c01f1662e31424b72fc5',
         'a4f4b4ac566ed21e36507d073ec12348aaf4d2d2', '2cfbedc0b72a6c849c5946345b098ab428f25e6d', '1aa16eef15f4586797e414135d93cbc9a4288c84',
         '16da55e489894e6cbf8ba2e0ca13b3e44ac907d9', '65f278b4282dd0802338083d0c650747ba760b84',
+        // 2026-12-31: cart-and-checkout before the VPS refund rule was added.
+        'c00ace51659fa1542a8b42a6ddb0643397daaffd',
     ];
 
     /** @var array{created: int, updated: int, kept: int} */

@@ -4,7 +4,7 @@ No secrets in this file: company details, GSTIN, addresses, phone numbers and ke
 
 ## 1. How far it is
 
-Of the ten sections in the Phase 1 brief, eight are finished, one is partly finished (speed) and one waits for the owner (refund page): about 90%. Nothing of this has run on the live server yet.
+Of the ten sections in the Phase 1 brief, eight are finished and two are partly finished: speed, and the refund page (waits for owner answers). About 90%. Nothing of this has run on the live server yet.
 
 | Section | State | Open |
 |---|---|---|
@@ -13,7 +13,7 @@ Of the ten sections in the Phase 1 brief, eight are finished, one is partly fini
 | 3 Invoices | Done | Numbering under real MySQL load not tested |
 | 4 Cookie bar | Done | - |
 | 5 Security | Done | Web-server rules must be checked on the live host (section 6) |
-| 6 Refund page | Not started | Owner answers (section 7) |
+| 6 Refund page | Partly: VPS rule done in code | AI All-Access and digital services (section 7) |
 | 7 Privacy page | Done | Lawyer review (section 8) |
 | 8 No phone or address on public pages | Done | The old phone number is still in the git history |
 | 9 SEO | Done in code | Search Console steps (section 9) |
@@ -27,11 +27,12 @@ The full workflow is in `docs/03_COMPLETE_WORKFLOW.md`, the staff guide in `docs
 - **Wallet:** staff add money after it arrived; each transaction ID works once in the whole system.
 - **Invoices:** proforma before payment, number after payment. Series starts at 200001. Unpaid ones can be edited fully, paid ones only in text and notes.
 - **USDT:** the client gets a unique exact amount; `usdt:check` reads the chain every minute while a request is open. Anything that does not match exactly waits in Admin → USDT.
-- **Refund of an order:** recorded by staff, creates a credit note, cancels the service, ends its subscription and opens a retention task.
+- **VPS refund rule (owner, 2026-12-31):** full refund until the VPS is active, non-refundable afterwards. One text in `App\Support\RefundPolicy`, shown on the refund page, terms, home and product FAQs and beside the checkout checkbox. The product list comes from the live catalogue.
+- **Refund of an order:** the admin order page has no button to start a refund (removed earlier); the route `admin.orders.refund-request` still works, and orders already in *refund pending* show Complete / Withdraw. Completing one is recorded by staff, creates a credit note, cancels the service, ends its subscription and opens a retention task.
 
 ## 3. Test results
 
-- Automated suite: 680 tests, no failures. `pint --test` and the asset build pass.
+- Automated suite: 685 tests, no failures. `pint --test` and the asset build pass.
 - Separate tester: all 41 purchasable plans ordered twice (online with GST, and by wallet), up to an active service, with every invoice checked; 15 quote-only and 3 automation plans through their quote flow; 41 client routes tried with another client's records; six staff roles on every admin write route; about 3,400 changed form submissions; client, admin and public pages at 360 and 1280 px.
 - The tester found 21 bugs. 19 are fixed with tests or browser checks; two need an owner decision (section 7). The developer review found 7 more, all fixed.
 - The clean-up of unused CSS was compared element by element on 76 pages in two widths: no difference.
@@ -83,7 +84,7 @@ Commands: `docs/05_CPANEL_DEPLOYMENT.md` section 6. This release needs composer 
 ## 7. Owner decisions
 
 1. Refund rule for AI All-Access.
-2. Refund rule when a VPS is paid but not yet active.
+2. Bring back the "Request refund" box on the admin order page for paid orders whose VPS is not active? The new rule promises a full refund there, and staff cannot start one from the page today.
 3. Approval of the digital-services refund draft (points a to e).
 4. Plan stock: a real sales limit? If so, does it go back up on cancel or refund? (Today it is not counted, so a plan with stock 1 can be sold more often.)
 5. Cart: show setup fee and discount there too? (Today only at checkout, before payment.) And change the text "Prices are indicative"?

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\RefundPolicy;
 use App\Support\Setting;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -170,7 +171,7 @@ class MarketingPagesTest extends TestCase
         $response = $this->get('/refund')
             ->assertOk()
             ->assertSee('Activated digital services and VPS plans are non-refundable.')
-            ->assertSee('VPS has been provisioned and set up for your plan');
+            ->assertSee(RefundPolicy::VPS);
         // The policy text itself talks about VPS plans, not "hosting" (menu links such as /nodejs-hosting are not policy text).
         preg_match('#<main[^>]*>(.*)</main>#s', $response->getContent(), $main);
         $this->assertStringNotContainsString('hosting', strip_tags($main[1] ?? ''));

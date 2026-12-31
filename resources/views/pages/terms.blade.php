@@ -8,7 +8,7 @@
         <span class="eyebrow">The straightforward version</span>
         <h1>Terms of <span>service.</span></h1>
         <p>Clear expectations make for better working relationships. Here are the basics for using DeveloperJet.</p>
-        <span class="legal-updated">Last updated: October 2026</span>
+        <span class="legal-updated">Last updated: December 2026</span>
     </section>
 
     <section class="legal-overview section-shell">
@@ -26,6 +26,8 @@
             <p>We work to keep services dependable, but availability may be affected by maintenance, third-party services, or events outside our control. We may update features or these terms; material changes will be communicated through appropriate channels.</p>
             <h3>Self-hosted servers, your data and backups</h3>
             <p>Hosting plans are self-hosted: we provide the VPS and install the software you ordered, then hand the server over with full root (administrator) access. From handover you are responsible for the server, its configuration, updates and the data on it. DeveloperJet is not responsible for changes made, software installed, or data changed, deleted or lost on your server. Backups are not included in any plan; a separate backup plan can be arranged with our sales team. See <a href="{{ route('compare.show', 'managed-vs-unmanaged-vps') }}">our part and your part</a> side by side.</p>
+            <h3>Refunds for VPS plans</h3>
+            <p>{{ \App\Support\RefundPolicy::VPS }} See our <a href="{{ route('refund') }}">refund policy</a>.</p>
             <h3>Responsible use</h3>
             <p>You may not use DeveloperJet services to break the law, interfere with another person’s access, or compromise systems. You retain rights to content you provide, and you authorize us to process it only as needed to deliver the service.</p>
             <h3>Questions and contact</h3>
