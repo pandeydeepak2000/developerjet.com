@@ -15,6 +15,7 @@ use App\Services\TaxService;
 use App\Services\WalletService;
 use App\Support\Analytics;
 use App\Support\Audit;
+use App\Support\BillingProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -75,15 +76,16 @@ class CheckoutController extends Controller
         $summary = $carts->summary($cart);
         $setup = $this->setupChoices($request, $summary);
 
-        // Wallet chosen but the balance is short: never turn it into a part-wallet order the customer did not pick.
-        if (($data['payment_method'] ?? null) === 'wallet' && $summary['lines'] && $summary['unavailable'] === 0
+        // The wallet pays the whole order or nothing: a short balance never becomes a part payment.
+        $useWallet = $request->boolean('use_wallet') || ($data['payment_method'] ?? null) === 'wallet';
+        if ($useWallet && $summary['lines'] && $summary['unavailable'] === 0
             && $wallets->walletFor($request->user())->balance_minor < $orders->computeLines($summary, true)['total']) {
             return back()->withInput($request->except('setup'))
                 ->with('error', 'Your wallet balance is not enough for this order. Add funds to your wallet, or choose online payment.');
         }
 
         try {
-            $order = $orders->place($request->user(), $summary, $this->billingSnapshot($request->user(), $data), $token, $request->boolean('use_wallet') || ($data['payment_method'] ?? null) === 'wallet', null, $setup);
+            $order = $orders->place($request->user(), $summary, $this->billingSnapshot($request->user(), $data), $token, $useWallet, null, $setup);
         } catch (OrderException $e) {
             return back()->withInput($request->except('setup'))->with('error', $e->getMessage());
         }
@@ -113,25 +115,7 @@ class CheckoutController extends Controller
      */
     private function billingSnapshot(User $user, array $data): array
     {
-        $country = $user->billing_country ? (CustomerProfileController::COUNTRIES[$user->billing_country] ?? $user->billing_country) : null;
-        $address = $user->billing_address
-            ? trim(implode("\n", array_filter([
-                $user->billing_address,
-                collect([$user->billing_city, $user->billing_state, $user->billing_postcode])->filter()->implode(', '),
-                $country,
-            ])))
-            : ($data['billing_address'] ?? null);
-
-        return array_filter([
-            'billing_name' => $user->billing_company ?: ($data['billing_name'] ?? $user->name),
-            'billing_contact' => $user->billing_company ? $user->name : null,
-            'billing_address' => $address,
-            'billing_state' => $user->billing_state,
-            'billing_country' => $user->billing_country,
-            'gstin' => $user->gstin ?: ($data['gstin'] ?? null),
-            'tax_id' => $user->tax_id,
-            'account_type' => $user->account_type,
-        ], fn ($v) => $v !== null && $v !== '');
+        return BillingProfile::snapshot($user, $data);
     }
 
     /** Which setup questions a plan asks at checkout: ['domain' => bool, 'ai' => bool]. */

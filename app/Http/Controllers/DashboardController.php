@@ -98,10 +98,12 @@ class DashboardController extends Controller
     public function wallet(Request $request): View
     {
         $wallet = $request->user()->wallet;
+        $q = is_string($request->query('q')) ? trim(mb_substr($request->query('q'), 0, 160)) : '';
 
         return view('dashboard.wallet', [
             'wallet' => $wallet ?? new Wallet(['balance_minor' => 0, 'currency' => 'INR']),
-            'transactions' => $wallet ? $wallet->transactions()->paginate(15) : collect(),
+            'transactions' => $wallet?->transactions()->reorder()->latest('id')->search($q)->paginate(15)->withQueryString(),
+            'q' => $q,
             'topups' => TopupRequest::where('user_id', $request->user()->id)->latest()->limit(10)->get(),
         ]);
     }
@@ -114,7 +116,7 @@ class DashboardController extends Controller
         return view('dashboard.payments', [
             'attempts' => PaymentAttempt::with('order:id,number,user_id')
                 ->whereHas('order', fn ($q) => $q->where('user_id', $userId))->latest('id')->paginate(20),
-            'walletPayments' => Order::where('user_id', $userId)->where('wallet_applied_minor', '>', 0)->latest('id')->limit(20)->get(['id', 'number', 'wallet_applied_minor', 'paid_at', 'created_at']),
+            'walletPayments' => Order::where('user_id', $userId)->where('payment_method', 'wallet')->latest('id')->limit(20)->get(['id', 'number', 'wallet_applied_minor', 'paid_at', 'created_at']),
         ]);
     }
 

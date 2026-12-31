@@ -157,7 +157,6 @@ class BillingEngineTest extends TestCase
 
     public function test_renewal_invoice_is_unique_per_period_with_existing_numbering(): void
     {
-        Setting::set('invoice.prefix', 'AUN');
         [, , $sub] = $this->subscribed();
         $sub->update(['next_due_at' => now()->addDays(3)]);
 
@@ -167,7 +166,7 @@ class BillingEngineTest extends TestCase
 
         $invoices = Invoice::where('subscription_id', $sub->id)->get();
         $this->assertCount(1, $invoices);
-        $this->assertStringStartsWith('AUN', $invoices->first()->number);
+        $this->assertStringStartsWith('P-', $invoices->first()->number);
         $this->assertSame(1, Order::where('snapshot->renewal_subscription_id', $sub->id)->count());
 
         // Database constraint as the last line of defence.
@@ -416,14 +415,15 @@ class BillingEngineTest extends TestCase
 
         $this->pay($user, $order);
         app(OrderService::class)->markPaid($order->fresh(), null, 'wallet'); // duplicate callback
-        app(OrderService::class)->applyWallet($order->fresh());
+        app(OrderService::class)->payFromWallet($order->fresh());
 
         $sub->refresh();
         $this->assertSame(S::ACTIVE, $sub->status);
         $this->assertSame($due->toDateString(), $sub->period_start->toDateString(), 'continuous: starts at the old due date');
         $this->assertSame(BillingCycle::advance($due, 'monthly', $sub->anchor_day)->toDateString(), $sub->period_end->toDateString());
         $this->assertSame(1, $sub->events()->where('type', 'renewal')->count());
-        $this->assertSame($invoice->number, $invoice->fresh()->number);
+        $this->assertSame($invoice->number, $invoice->fresh()->proforma_number);
+        $this->assertSame('200002', $invoice->fresh()->number); // 200001 was the first purchase
         $this->assertSame('paid', $invoice->fresh()->status);
         $this->assertSame(1, Invoice::where('order_id', $order->id)->count());
     }
@@ -569,7 +569,7 @@ class BillingEngineTest extends TestCase
     {
         app(WalletService::class)->credit($user, 1000000, 'topup', 'pay-'.$order->id.'-'.uniqid());
         $this->actingAs($user);
-        app(OrderService::class)->applyWallet($order->fresh());
+        app(OrderService::class)->payFromWallet($order->fresh());
     }
 
     private function bindSuspender(bool $supports, bool $failSuspend = false, bool $healthy = true): object

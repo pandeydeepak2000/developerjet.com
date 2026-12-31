@@ -111,7 +111,7 @@ export OPENAI_API_KEY=your-api-key</code></pre>
                 @if ($invoices->isNotEmpty())
                     <ul class="svc-invoices">
                         @foreach ($invoices->take(3) as $invoice)
-                            <li><a href="{{ route('dashboard.invoices.download', $invoice) }}">{{ $invoice->number }}</a><span>{{ \App\Support\Money::inr($invoice->total_minor) }}</span><x-status-badge :status="$invoice->status" /></li>
+                            <li><a href="{{ route('dashboard.invoices.show', $invoice) }}">{{ $invoice->number }}</a><span>{{ \App\Support\Money::inr($invoice->total_minor) }}</span><x-status-badge :status="$invoice->status" /></li>
                         @endforeach
                     </ul>
                 @endif

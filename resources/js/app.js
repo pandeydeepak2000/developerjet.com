@@ -258,8 +258,8 @@ if (payOptions) {
         const checked = payOptions.querySelector('input[name=payment_method]:checked');
         const route = checked?.dataset.payRoute || 'online';
         document.querySelectorAll('[data-review]').forEach((dl) => { dl.hidden = dl.dataset.review !== route; });
-        // Wallet selected but the balance is short: Place order waits until funds are added or online payment is chosen.
-        const blocked = route === 'wallet' && checked?.hasAttribute('data-wallet-short');
+        // Balance too low and no online method enabled: nothing can be chosen, so Place order waits for funds.
+        const blocked = !checked;
         if (placeOrder) placeOrder.disabled = blocked;
         if (shortHint) shortHint.hidden = !blocked;
     };

@@ -5,6 +5,8 @@ namespace App\Services\Payments;
 use App\Models\Order;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentEvent;
+use App\Models\PaymentReference;
+use App\Models\User;
 use App\Services\Notifier;
 use App\Services\OrderException;
 use App\Services\OrderService;
@@ -116,6 +118,35 @@ class PaymentService
             'failed', 'cancelled' => tap('failed', fn () => $this->fail($attempt, $payment['reason'] ?: 'Payment '.$payment['status'])),
             default => 'pending',
         };
+    }
+
+    /**
+     * Staff confirm a UPI / bank payment for an unpaid order. The amount must be exactly what is due and the transaction
+     * ID must never have been used before (wallet funds, adjustments and manual payments share one list).
+     */
+    public function recordManual(Order $order, int $amountMinor, string $currency, string $method, string $transactionId, User $staff): Order
+    {
+        return DB::transaction(function () use ($order, $amountMinor, $currency, $method, $transactionId, $staff) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== S::PENDING_PAYMENT) {
+                throw new OrderException('This order is not waiting for a payment.');
+            }
+            if (strtoupper($currency) !== strtoupper((string) $locked->currency)) {
+                throw new OrderException("This order is in {$locked->currency}. A payment in another currency cannot be recorded.");
+            }
+            if ($amountMinor !== $locked->payableMinor()) {
+                throw new OrderException('The amount must be exactly '.Money::inr($locked->payableMinor()).'. If the client paid a different amount, add it to their wallet instead.');
+            }
+
+            $payment = PaymentReference::claim($transactionId, $method, $amountMinor, $locked->user, 'order', $locked->id, $staff);
+            $attempt = $locked->attempts()->create([
+                'gateway' => $method, 'mode' => 'live', 'status' => 'verified', 'amount_minor' => $amountMinor,
+                'currency' => $locked->currency, 'gateway_payment_id' => $payment->reference,
+            ]);
+            Audit::log('payment.recorded', $locked, ['method' => $method, 'amount_minor' => $amountMinor, 'transaction_id' => $payment->reference], $staff->id);
+
+            return $this->orders->markPaid($locked, $attempt, $method);
+        });
     }
 
     /** Idempotent: repeated calls (callback + webhook + reconciliation) fulfil the order once. */

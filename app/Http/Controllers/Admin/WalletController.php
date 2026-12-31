@@ -3,25 +3,26 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentReference;
 use App\Models\TopupRequest;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\InsufficientFundsException;
-use App\Services\TaxService;
+use App\Services\PaymentReferenceUsedException;
 use App\Services\WalletService;
 use App\Support\Audit;
 use App\Support\Money;
-use App\Support\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class WalletController extends Controller
 {
-    public function __construct(private WalletService $wallets, private TaxService $taxes) {}
+    public function __construct(private WalletService $wallets) {}
 
     public function index(Request $request): View
     {
@@ -30,7 +31,7 @@ class WalletController extends Controller
         $wallets = Wallet::with('user')->when(trim((string) $request->query('q')), fn ($q, $term) => $q->whereHas('user', fn ($u) => $u->where('email', 'like', '%'.addcslashes($term, '%_\\').'%')))
             ->orderByDesc('balance_minor')->paginate(10, ['*'], 'wallets')->withQueryString();
         $historySearch = trim((string) $request->query('tx_q'));
-        $history = WalletTransaction::with(['wallet.user', 'actor'])->when($historySearch, fn ($q) => $q->where('reference', 'like', '%'.$historySearch.'%')->orWhereHas('wallet.user', fn ($u) => $u->where('email', 'like', '%'.$historySearch.'%')))->latest('id')->paginate(10, ['*'], 'history')->withQueryString();
+        $history = WalletTransaction::with(['wallet.user', 'actor'])->when($historySearch, fn ($q) => $q->where(fn ($w) => $w->where(fn ($s) => $s->search($historySearch))->orWhereHas('wallet.user', fn ($u) => $u->where('email', 'like', '%'.addcslashes($historySearch, '%_\\').'%'))))->latest('id')->paginate(10, ['*'], 'history')->withQueryString();
 
         return view('admin.wallet.index', [
             'topups' => TopupRequest::with('user')->orderByRaw("status = 'pending' desc")->latest('id')->paginate(10, ['*'], 'topups'),
@@ -45,7 +46,7 @@ class WalletController extends Controller
      */
     public function customers(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasPermission('wallet.create'), 403);
+        abort_unless($request->user()->hasPermission('wallet.create') || $request->user()->hasPermission('wallet.approve'), 403);
         $term = mb_substr(trim((string) $request->query('q')), 0, 100);
         if (mb_strlen($term) < 2) {
             return response()->json(['data' => []]);
@@ -77,34 +78,58 @@ class WalletController extends Controller
         ])->values()])->header('Cache-Control', 'no-store');
     }
 
-    /** Credit a verified top-up exactly once (row lock + status check + unique ledger reference). */
+    /** The client's request was paid: add what really arrived, once. */
     public function approve(Request $request, TopupRequest $topup): RedirectResponse
     {
         abort_unless($request->user()->hasPermission('wallet.approve'), 403);
-        $request->validate(['review_note' => ['nullable', 'string', 'max:250']]);
+        $data = $this->validateFunds($request);
 
-        $credited = DB::transaction(function () use ($request, $topup) {
-            $locked = TopupRequest::whereKey($topup->id)->lockForUpdate()->firstOrFail();
+        try {
+            $credited = DB::transaction(function () use ($request, $topup, $data) {
+                $locked = TopupRequest::whereKey($topup->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status !== 'pending') {
+                    return false;
+                }
+                $this->wallets->addFunds($locked->user, $data['amount_minor'], $data['method'], $data['transaction_id'], $request->user(), null, ['topup_request_id' => $locked->id]);
+                $locked->update(['status' => 'credited', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(),
+                    'method' => $data['method'], 'transaction_id' => $data['transaction_id'], 'credited_minor' => $data['amount_minor']]);
 
-            if ($locked->status !== 'pending') {
-                return false;
-            }
-
-            $class = (string) Setting::get('wallet.tax_class', 'wallet_topup');
-            $this->wallets->credit($locked->user, $locked->amount_minor, 'topup', "topup:{$locked->id}", 'Wallet top-up (verified by staff)', $request->user(), [
-                'topup_request_id' => $locked->id,
-                'tax_class' => $class,
-                'tax_configured' => $this->taxes->configured($class),
-                'tax_minor' => $this->taxes->compute($locked->amount_minor, $class),
-            ]);
-            $locked->update(['status' => 'credited', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'review_note' => $request->input('review_note')]);
-
-            return true;
-        });
+                return true;
+            });
+        } catch (PaymentReferenceUsedException $e) {
+            return back()->withErrors(['transaction_id' => $e->getMessage()]);
+        }
 
         Audit::log($credited ? 'wallet.topup_credited' : 'wallet.topup_duplicate_blocked', $topup);
 
-        return back()->with($credited ? 'success' : 'error', $credited ? 'Wallet credited.' : 'This request was already processed.');
+        return back()->with($credited ? 'success' : 'error', $credited ? 'Funds added and wallet invoice sent.' : 'This request was already processed.');
+    }
+
+    /** Add money that arrived by UPI or bank transfer without a request from the client. */
+    public function addFunds(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('wallet.approve'), 403);
+        $data = $this->validateFunds($request, ['email' => ['required', 'email', Rule::exists('users', 'email')->where('role', User::ROLE_CUSTOMER)]]);
+        $customer = User::where('email', $data['email'])->where('role', User::ROLE_CUSTOMER)->firstOrFail();
+
+        try {
+            $tx = $this->wallets->addFunds($customer, $data['amount_minor'], $data['method'], $data['transaction_id'], $request->user());
+        } catch (PaymentReferenceUsedException $e) {
+            return back()->withErrors(['transaction_id' => $e->getMessage()])->withInput();
+        }
+
+        return back()->with('success', Money::inr($data['amount_minor'])." added to {$customer->email}. New balance: ".Money::inr((int) $tx->balance_after_minor).'.');
+    }
+
+    private function validateFunds(Request $request, array $extra = []): array
+    {
+        $data = $request->validate($extra + [
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:1000000'],
+            'method' => ['required', Rule::in(array_keys(PaymentReference::METHODS))],
+            'transaction_id' => ['required', 'string', 'min:4', 'max:120'],
+        ], ['transaction_id.required' => 'The transaction ID / UTR is required.']);
+
+        return $data + ['amount_minor' => (int) round($data['amount'] * 100)];
     }
 
     public function reject(Request $request, TopupRequest $topup): RedirectResponse
@@ -119,37 +144,31 @@ class WalletController extends Controller
         return back()->with($updated ? 'success' : 'error', $updated ? 'Request rejected.' : 'This request was already processed.');
     }
 
-    /** Manual ledger adjustment with a mandatory Transaction ID; always audit-logged. */
+    /** Correction of a balance. The reason and a transaction ID are mandatory; everything is audit-logged. */
     public function adjust(Request $request): RedirectResponse
     {
         abort_unless($request->user()->hasPermission('wallet.create'), 403);
         $data = $request->validate([
-            'email' => ['required', 'email', 'exists:users,email'],
+            'email' => ['required', 'email', Rule::exists('users', 'email')->where('role', User::ROLE_CUSTOMER)],
             'type' => ['required', 'in:credit,debit'],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:1000000'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:1000000'],
             'reason' => ['required', 'string', 'min:5', 'max:250'],
-            'transaction_id' => ['required', 'string', 'min:3', 'max:120'],
+            'transaction_id' => ['required', 'string', 'min:4', 'max:120'],
         ]);
 
-        $customer = User::where('email', $data['email'])->where('role', 'customer')->firstOrFail();
+        $customer = User::where('email', $data['email'])->where('role', User::ROLE_CUSTOMER)->firstOrFail();
         $amount = (int) round($data['amount'] * 100);
-        $transactionId = trim($data['transaction_id']);
-        $reference = 'adjust:'.$transactionId;
-
-        if (WalletTransaction::where('reference', $reference)->exists()) {
-            return back()->withErrors(['transaction_id' => 'This Transaction ID is already used for a wallet adjustment.'])->withInput();
-        }
 
         try {
-            $tx = $data['type'] === 'credit'
-                ? $this->wallets->credit($customer, $amount, 'admin_adjustment', $reference, $data['reason'], $request->user(), ['transaction_id' => $transactionId])
-                : $this->wallets->debit($customer, $amount, 'admin_adjustment', $reference, $data['reason'], $request->user(), ['transaction_id' => $transactionId]);
+            $tx = $this->wallets->adjust($customer, $data['type'], $amount, $data['transaction_id'], $data['reason'], $request->user());
+        } catch (PaymentReferenceUsedException $e) {
+            return back()->withErrors(['transaction_id' => $e->getMessage()])->withInput();
         } catch (InsufficientFundsException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', $e->getMessage())->withInput();
         }
 
-        Audit::log('wallet.adjustment', $tx, ['type' => $data['type'], 'amount_minor' => $amount, 'customer' => $customer->id, 'reason' => $data['reason'], 'transaction_id' => $transactionId]);
+        Audit::log('wallet.adjustment', $tx, ['type' => $data['type'], 'amount_minor' => $amount, 'customer' => $customer->id, 'reason' => $data['reason'], 'transaction_id' => $tx->transaction_id]);
 
-        return back()->with('success', 'Adjustment recorded.');
+        return back()->with('success', 'Adjustment recorded. New balance: '.Money::inr((int) $tx->balance_after_minor).'.');
     }
 }

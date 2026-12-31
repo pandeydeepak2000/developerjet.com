@@ -28,7 +28,7 @@
                     <td class="table-actions">
                         @if ($open && $open->order_id)
                             <a class="button-primary button-sm" href="{{ route('dashboard.orders.show', $open->order_id) }}">Renew now</a>
-                            <a href="{{ route('dashboard.invoices.download', $open) }}">Invoice {{ $open->number }}</a>
+                            <a href="{{ route('dashboard.invoices.show', $open) }}">{{ $open->typeLabel() }} {{ $open->number }}</a>
                         @else
                             <a href="{{ route('dashboard.subscriptions.show', $sub) }}">Details</a>
                         @endif

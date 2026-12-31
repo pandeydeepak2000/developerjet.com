@@ -24,6 +24,21 @@
                 <p class="muted">{{ $groups[$tab][1] }}</p>
             </header>
 
+            @if ($tab === 'business')
+                @php
+                    $missing = array_filter(['GST invoice: registered company name' => 'company.name', 'GST invoice: company GSTIN' => 'company.gstin', 'GST invoice: registered address' => 'company.address', 'Normal invoice: address' => 'invoice.normal_address', 'Sales WhatsApp number' => 'sales.phone'], fn ($k) => ! \App\Support\Setting::has($k));
+                @endphp
+                @if ($missing)<div class="admin-note admin-note-warn"><strong>Still empty:</strong> {{ implode(', ', array_keys($missing)) }}. Invoices need these details, and the Contact buttons stay hidden without the Sales number.</div>@endif
+                <section class="admin-card">
+                    <h2>Next invoice number</h2>
+                    <p class="muted small">One series for all invoices, without gaps. The next paid order gets this number. You can only move it forward.</p>
+                    <form method="POST" action="{{ route('admin.settings.invoice-number') }}" class="admin-inline-form">@csrf
+                        <input type="number" name="next_number" min="1" step="1" required value="{{ old('next_number', app(\App\Services\InvoiceService::class)->upcomingNumber()) }}" aria-label="Next invoice number" @disabled(! $canEdit)>
+                        @if ($canEdit)<button class="admin-btn admin-btn-quiet" type="submit">Save number</button>@endif
+                    </form>
+                </section>
+            @endif
+
             @if ($tab === 'payments')
                 @php $dodo = app(\App\Services\Payments\DodoGateway::class); @endphp
                 <div class="admin-stat-row admin-stat-row-3">
@@ -32,7 +47,7 @@
                     <div class="admin-stat"><span>Wallet</span><strong>Always on</strong></div>
                 </div>
                 <div class="admin-note admin-note-info">
-                    <strong>Wallet:</strong> customer wallet se pay kar sakta hai. Wallet top-up requests aap <a href="{{ route('admin.wallet.index') }}">Admin → Wallet</a> mein bank/UPI statement check karke credit karte hain. Iske liye koi setting nahi chahiye.
+                    <strong>Wallet:</strong> customer wallet se pay kar sakta hai. UPI/bank se aaya paisa aap <a href="{{ route('admin.wallet.index') }}">Admin → Wallet</a> mein statement check karke, transaction ID ke saath add karte hain. Iske liye koi setting nahi chahiye.
                 </div>
             @endif
 

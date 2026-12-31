@@ -219,8 +219,8 @@ class SupportNotificationTest extends TestCase
     {
         $this->actingAs($this->staff('billing-staff'))->put('/admin/settings', ['section' => 'company'])->assertForbidden();
         $admin = $this->staff('super-admin');
-        $this->actingAs($admin)->put('/admin/settings', ['section' => 'company', 'sales__phone' => '+91 1', 'invoice__prefix' => 'AUN'])->assertRedirect();
-        $this->assertSame('AUN', Setting::get('invoice.prefix'));
+        $this->actingAs($admin)->put('/admin/settings', ['section' => 'company', 'invoice__normal_name' => 'Test Seller'])->assertRedirect();
+        $this->assertSame('Test Seller', Setting::get('invoice.normal_name'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'settings.updated', 'user_id' => $admin->id]);
     }
 

@@ -30,12 +30,10 @@ class BillingAdminTest extends TestCase
     private function overdueInvoice(User $customer): Invoice
     {
         $order = $this->placeOrder($customer, 'hermes-cli-launch', 'tok-'.uniqid());
+        $invoice = Invoice::where('order_id', $order->id)->firstOrFail();
+        $invoice->update(['issued_at' => now()->subDays(20), 'due_at' => now()->subDays(5)]);
 
-        return Invoice::create([
-            'number' => 'TST'.random_int(1000, 9999), 'type' => 'invoice', 'order_id' => $order->id, 'user_id' => $customer->id,
-            'status' => 'unpaid', 'subtotal_minor' => 100000, 'tax_minor' => 0, 'total_minor' => 100000,
-            'issued_at' => now()->subDays(20), 'due_at' => now()->subDays(5),
-        ]);
+        return $invoice;
     }
 
     public function test_overdue_invoices_are_listed_for_billing_roles_only(): void

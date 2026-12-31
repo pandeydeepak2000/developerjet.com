@@ -83,13 +83,15 @@ class WalletBillingTest extends TestCase
     public function test_topup_is_credited_once_after_admin_verification(): void
     {
         $customer = $this->customer();
-        $this->actingAs($customer)->post('/dashboard/wallet/topup', ['amount' => 500, 'payment_reference' => 'UTR123'])->assertSessionHas('success');
+        $this->actingAs($customer)->post('/dashboard/wallet/topup', ['amount' => 500])->assertSessionHas('success');
         $topup = TopupRequest::firstOrFail();
         $this->assertSame(0, $customer->fresh()->wallet?->balance_minor ?? 0, 'Request alone must not credit funds');
 
         $billing = $this->staff('billing-staff');
-        $this->actingAs($billing)->post(route('admin.wallet.approve', $topup))->assertSessionHas('success');
-        $this->post(route('admin.wallet.approve', $topup))->assertSessionHas('error'); // double click / replay
+        $paid = ['amount' => 500, 'method' => 'upi', 'transaction_id' => 'UTR123'];
+        $this->actingAs($billing)->post(route('admin.wallet.approve', $topup), ['amount' => 500, 'method' => 'upi'])->assertSessionHasErrors('transaction_id');
+        $this->post(route('admin.wallet.approve', $topup), $paid)->assertSessionHas('success');
+        $this->post(route('admin.wallet.approve', $topup), $paid)->assertSessionHas('error'); // double click / replay
 
         $this->assertSame(50000, $customer->fresh()->wallet->balance_minor);
         $this->assertSame('credited', $topup->fresh()->status);
@@ -108,19 +110,6 @@ class WalletBillingTest extends TestCase
         $this->assertSame('pending', $topup->fresh()->status);
     }
 
-    public function test_topup_tax_is_configurable_not_hardcoded_zero(): void
-    {
-        Setting::set('tax.rate.wallet_topup', '18');
-        $customer = $this->customer();
-        $this->actingAs($customer)->post('/dashboard/wallet/topup', ['amount' => 1000]);
-        $this->actingAs($this->staff('billing-staff'))->post(route('admin.wallet.approve', TopupRequest::firstOrFail()));
-
-        $meta = WalletTransaction::firstOrFail()->meta;
-        $this->assertSame('wallet_topup', $meta['tax_class']);
-        $this->assertTrue($meta['tax_configured']);
-        $this->assertSame(18000, $meta['tax_minor']);
-    }
-
     public function test_admin_adjustment_requires_reason_is_audited_and_cannot_overdraw(): void
     {
         $customer = $this->customer();
@@ -137,13 +126,22 @@ class WalletBillingTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'wallet.adjustment', 'user_id' => $billing->id]);
     }
 
-    public function test_manual_add_funds_card_shows_configured_sales_number(): void
+    public function test_add_funds_opens_whatsapp_and_never_prints_the_sales_number(): void
     {
         $customer = $this->customer();
-        $this->actingAs($customer)->get('/dashboard/wallet')->assertSee('Contact our Sales Team', false)->assertSee('has not been configured');
+        $this->actingAs($customer)->post('/dashboard/wallet/topup', ['amount' => 750]);
+        $link = route('chat.sales', ['topup' => TopupRequest::firstOrFail()->id]);
+        $this->get('/dashboard/wallet')->assertOk()->assertDontSee('/chat/sales', false); // no number yet: no button
+        $this->get($link)->assertRedirect(route('contact'));
 
         Setting::set('sales.phone', '+91 98765 43210');
-        $this->get('/dashboard/wallet')->assertSee('+91 98765 43210');
+        $this->get('/dashboard/wallet')->assertSee($link, false)->assertDontSee('98765')->assertDontSee('43210');
+        $target = $this->get($link)->headers->get('Location');
+        $this->assertStringStartsWith('https://wa.me/919876543210?text=', $target);
+        $this->assertStringContainsString('₹750', rawurldecode($target));
+
+        // Another client's request is never described.
+        $this->assertStringNotContainsString('750', rawurldecode($this->actingAs($this->customer())->get($link)->headers->get('Location')));
     }
 
     public function test_wallet_fully_pays_order_and_cancel_releases_reserved_funds(): void
@@ -158,22 +156,20 @@ class WalletBillingTest extends TestCase
         $this->assertSame(0, $user->wallet->fresh()->balance_minor);
         $this->assertSame(1, Invoice::count());
 
-        // Partial wallet: reserved on the order, returned on cancellation.
+        // An order from before 2026-12-30 may hold a part payment: cancelling returns it.
         $this->approve('hermes-cli-grow', 2000);
+        $second = $this->placeOrder($user, 'hermes-cli-grow', 't2');
         app(WalletService::class)->credit($user, 50000, 'topup', 'seed2');
-        $second = $this->placeOrder($user, 'hermes-cli-grow', 't2', ['use_wallet' => 1]);
-        $this->assertSame(OrderStatus::PENDING_PAYMENT, $second->status);
-        $this->assertSame(50000, $second->wallet_applied_minor);
-        $this->assertSame(0, $user->wallet->fresh()->balance_minor);
+        app(WalletService::class)->debit($user, 50000, 'order', "order:{$second->id}:wallet");
+        $second->update(['wallet_applied_minor' => 50000]);
 
         app(OrderService::class)->cancel($second, $user, 'changed mind');
         $this->assertSame(50000, $user->wallet->fresh()->balance_minor);
+        $this->assertSame('cancelled', Invoice::where('order_id', $second->id)->value('status'));
     }
 
-    public function test_invoice_numbers_are_sequential_configurable_and_unique(): void
+    public function test_invoice_numbers_are_one_plain_series_starting_at_200001(): void
     {
-        Setting::set('invoice.prefix', 'AUN');
-        Setting::set('invoice.start_number', '58');
         $this->approve('hermes-cli-launch', 1000);
         $this->approve('hermes-cli-grow', 1000);
         $wallets = app(WalletService::class);
@@ -185,7 +181,7 @@ class WalletBillingTest extends TestCase
         $wallets->credit($b, 500000, 'topup', 'b');
         $this->placeOrder($b, 'hermes-cli-grow', 'tb', ['use_wallet' => 1]);
 
-        $this->assertSame(['AUN00058', 'AUN00059'], Invoice::orderBy('id')->pluck('number')->all());
+        $this->assertSame(['200001', '200002'], Invoice::orderBy('id')->pluck('number')->all());
         $this->assertSame(2, Invoice::distinct('number')->count('number'));
     }
 
@@ -198,7 +194,7 @@ class WalletBillingTest extends TestCase
             app(InvoiceService::class)->issueForOrder($order);
             $this->fail('Unpaid order must not get an invoice');
         } catch (LogicException) {
-            $this->assertDatabaseCount('invoices', 0);
+            $this->assertSame(['P-000001'], Invoice::pluck('number')->all());
         }
 
         $wallets = app(WalletService::class);
@@ -210,14 +206,14 @@ class WalletBillingTest extends TestCase
         $this->assertSame(1, Invoice::where('order_id', $paidOrder->id)->count());
     }
 
-    public function test_invoice_pdf_is_valid_includes_gstin_only_when_configured_and_is_emailed(): void
+    public function test_invoice_pdf_is_valid_small_one_page_and_emailed(): void
     {
         Mail::fake();
         Setting::set('company.gstin', '29ABCDE1234F1Z5');
         $this->approve('hermes-cli-launch', 1000);
         $user = $this->customer();
         app(WalletService::class)->credit($user, 500000, 'topup', 'x');
-        $order = $this->placeOrder($user, 'hermes-cli-launch', 'tx', ['use_wallet' => 1, 'gstin' => '27AAAAA0000A1Z5']);
+        $this->placeOrder($user, 'hermes-cli-launch', 'tx', ['use_wallet' => 1, 'gstin' => '27AAAAA0000A1Z5']);
         $invoice = Invoice::firstOrFail();
 
         $render = app(InvoiceService::class)->pdf($invoice);
@@ -227,7 +223,9 @@ class WalletBillingTest extends TestCase
         $this->assertLessThan(300 * 1024, strlen($pdf), 'Fonts are subset, so the emailed PDF stays small.');
         $this->assertNotNull($invoice->fresh()->emailed_at);
         Mail::assertQueued(TemplatedMail::class, fn ($m) => $m->template === 'invoice');
-        $this->assertSame('29ABCDE1234F1Z5', $invoice->billing_snapshot['company']['gstin']);
+        // Paid from the wallet: a normal invoice, so our GSTIN is not on it even though the client has one.
+        $this->assertSame('normal', $invoice->tax_type);
+        $this->assertNull($invoice->billing_snapshot['company']['gstin']);
         $this->assertSame('27AAAAA0000A1Z5', $invoice->billing_snapshot['customer']['gstin']);
     }
 
@@ -290,7 +288,7 @@ class WalletBillingTest extends TestCase
         $renewal = Order::latest('id')->first();
 
         $this->actingAs($user);
-        app(OrderService::class)->applyWallet($renewal);
+        app(OrderService::class)->payFromWallet($renewal);
 
         $this->assertSame(1, Service::count());
         $this->assertTrue($sub->fresh()->period_end->gt($end));

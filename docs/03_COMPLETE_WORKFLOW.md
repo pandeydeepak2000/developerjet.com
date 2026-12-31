@@ -6,7 +6,7 @@ Status words: **Live** = built, switched on and used. **Built** = code and tests
 
 ## 1. Overview
 
-DeveloperJet (AmbitionHost Pvt. Ltd.) sells self-hosted AI and developer hosting: every hosting product is a VPS dedicated to one customer. DeveloperJet installs the software over SSH, then hands the server over with full root access. After hand-over the customer owns the server and its data; backups are not included (a backup plan is sold separately through sales). Digital services (websites, SEO, Business Automation) are quote-based.
+DeveloperJet sells self-hosted AI and developer hosting: every hosting product is a VPS dedicated to one customer. DeveloperJet installs the software over SSH, then hands the server over with full root access. After hand-over the customer owns the server and its data; backups are not included (a backup plan is sold separately through sales). Digital services (websites, SEO, Business Automation) are quote-based.
 
 ![Customer journey - order to renewal](diagrams/customer-journey.svg)
 

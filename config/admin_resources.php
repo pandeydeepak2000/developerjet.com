@@ -102,12 +102,12 @@ return [
     'payments' => [
         'model' => PaymentAttempt::class, 'module' => 'payments', 'title' => 'Payments', 'search' => ['gateway_order_id', 'gateway_payment_id'], 'actions' => [], 'with' => ['order'],
         'columns' => [['id', '#'], ['order.number', 'Order'], ['gateway', 'Gateway'], ['mode', 'Mode'], ['amount_minor', 'Amount', 'money'], ['status', 'Status', 'badge'], ['created_at', 'Created', 'date']],
-        'filters' => [['status', 'Status', ['created' => 'Created', 'verified' => 'Verified', 'failed' => 'Failed', 'amount_mismatch' => 'Amount mismatch']], ['gateway', 'Gateway', ['razorpay' => 'Razorpay', 'dodo' => 'Dodo Payments']]],
+        'filters' => [['status', 'Status', ['created' => 'Created', 'verified' => 'Verified', 'failed' => 'Failed', 'amount_mismatch' => 'Amount mismatch']], ['gateway', 'Gateway', ['razorpay' => 'Razorpay', 'dodo' => 'Dodo Payments', 'upi' => 'UPI', 'bank' => 'Bank transfer']]],
     ],
     'invoices' => [
-        'model' => Invoice::class, 'module' => 'invoices', 'title' => 'Invoices', 'search' => ['number'], 'actions' => [], 'with' => ['user'], 'row_link' => 'admin.invoices.download',
+        'model' => Invoice::class, 'module' => 'invoices', 'title' => 'Invoices', 'search' => ['number'], 'actions' => [], 'with' => ['user'], 'row_link' => 'admin.invoices.show',
         'columns' => [['number', 'Number'], ['type', 'Type'], ['user.email', 'Customer'], ['total_minor', 'Total', 'money'], ['status', 'Status', 'badge'], ['issued_at', 'Issued', 'date']],
-        'filters' => [['type', 'Type', ['invoice' => 'Invoice', 'credit_note' => 'Credit note']], ['status', 'Status', ['unpaid' => 'Unpaid', 'paid' => 'Paid', 'issued' => 'Issued (credit note)', 'cancelled' => 'Cancelled / void']]],
+        'filters' => [['type', 'Type', ['invoice' => 'Invoice / proforma', 'wallet' => 'Wallet invoice', 'credit_note' => 'Credit note']], ['status', 'Status', ['unpaid' => 'Unpaid', 'paid' => 'Paid', 'issued' => 'Issued (credit note)', 'cancelled' => 'Cancelled / void']]],
     ],
     'subscriptions' => [
         'model' => Subscription::class, 'module' => 'subscriptions', 'title' => 'Subscriptions', 'search' => [], 'actions' => [], 'with' => ['user', 'plan'],

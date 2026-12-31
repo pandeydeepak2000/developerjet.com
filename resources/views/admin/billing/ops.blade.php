@@ -21,7 +21,7 @@
                 <tbody>@foreach ($invoices as $i)
                     <tr><td data-label="Invoice">{{ $i->number }}</td><td data-label="Customer">{{ $i->user?->email }}</td><td data-label="Total">{{ \App\Support\Money::inr($i->total_minor) }}</td>
                         <td data-label="Due">{{ $i->due_at->format('d M Y') }}</td><td data-label="Days overdue">{{ (int) $i->due_at->diffInDays(now()) }}</td>
-                        <td><a href="{{ route('admin.invoices.download', $i) }}">PDF</a></td></tr>
+                        <td><a href="{{ route('admin.invoices.show', $i) }}">Open</a></td></tr>
                 @endforeach</tbody>
             </table></div>{{ $invoices->links() }}@endif
         </section>

@@ -146,6 +146,7 @@ class AccountTypeAndWalletCheckoutTest extends TestCase
             ->assertSee('data-wallet-short', false)
             ->assertSee('Add funds')
             ->assertSee('₹700 more needed')
+            ->assertSee('data-wallet-short disabled', false)
             ->assertSee(route('dashboard.wallet', ['amount' => 700]).'#add-funds', false);
 
         $this->withSession(['checkout_token' => 'tok-short'])->post('/checkout', ['accept_terms' => 1, 'payment_method' => 'wallet'])

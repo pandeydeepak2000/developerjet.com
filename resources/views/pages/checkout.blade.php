@@ -109,15 +109,15 @@
                 <div class="panel">
                     <h2>Payment method</h2>
                     @php($gstLabel = $gstPercent > 0 ? '+ '.rtrim(rtrim(number_format($gstPercent, 2), '0'), '.').'% GST' : null)
-                    {{-- Wallet is the default route (owner request 2026-11-30). When the balance is short, the wallet stays selected
-                         with an "Add funds" button and Place order waits; the customer can still switch to online payment. --}}
+                    {{-- Wallet is the default route (owner request 2026-11-30). When the balance is short it cannot be chosen
+                         (2026-12-30): the missing amount and "Add funds" are shown and online payment is preselected. --}}
                     @php($shortBy = $walletPricing ? max(0, $walletPricing['total'] - $wallet->balance_minor) : 0)
-                    @php($payDefault = old('payment_method', 'wallet'))
+                    @php($payDefault = $walletCovers ? old('payment_method', 'wallet') : (array_key_exists((string) old('payment_method'), $gateways) ? old('payment_method') : array_key_first($gateways)))
                     <div class="pay-options" data-pay-options>
-                        <label class="pay-option pay-option--wallet">
-                            <input type="radio" name="payment_method" value="wallet" data-pay-route="wallet" @if (! $walletCovers) data-wallet-short @endif @checked($payDefault === 'wallet' || ! $gateways)>
+                        <label class="pay-option pay-option--wallet{{ $walletCovers ? '' : ' is-disabled' }}">
+                            <input type="radio" name="payment_method" value="wallet" data-pay-route="wallet" @if (! $walletCovers) data-wallet-short disabled @endif @checked($payDefault === 'wallet')>
                             <span class="pay-option__body">
-                                <strong>Wallet balance</strong>
+                                <strong>Wallet balance @if ($walletPricing): {{ \App\Support\Money::inr($walletPricing['total']) }}@endif</strong>
                                 <small>{{ \App\Support\Money::inr($wallet->balance_minor) }} available
                                     @if ($walletCovers) · covers this order @elseif ($walletPricing) · {{ \App\Support\Money::inr($shortBy) }} more needed @endif</small>
                             </span>
@@ -136,7 +136,7 @@
                             <label class="pay-option">
                                 <input type="radio" name="payment_method" value="{{ $key }}" data-pay-route="online" @checked($payDefault === $key)>
                                 <span class="pay-option__body">
-                                    <strong>{{ $gateway->label() }}@if ($gateway->mode() === 'test') <span class="badge badge-warn">Test mode</span>@endif</strong>
+                                    <strong>{{ $gateway->label() }}@if ($pricing): {{ \App\Support\Money::inr($pricing['total']) }}@endif @if ($gateway->mode() === 'test') <span class="badge badge-warn">Test mode</span>@endif</strong>
                                     <small>{{ $gateway->description() }}</small>
                                 </span>
                                 @if ($gstLabel)<span class="pay-option__tag">{{ $gstLabel }}</span>@endif

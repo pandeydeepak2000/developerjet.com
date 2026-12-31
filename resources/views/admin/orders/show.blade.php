@@ -292,7 +292,20 @@
             @forelse ($order->attempts as $a)
                 <div class="admin-list-row"><span>{{ $a->gateway }} ({{ $a->mode }}) <small>{{ $a->gateway_payment_id ?? $a->gateway_order_id }}</small></span><span>{{ \App\Support\Money::inr($a->amount_minor) }} <x-status-badge :status="$a->status" /></span></div>
             @empty<p class="muted">No payment attempts.</p>@endforelse
-            @foreach ($order->invoices as $inv)<p><a href="{{ route('admin.invoices.download', $inv) }}">Download {{ $inv->number }} (PDF)</a></p>@endforeach
+            @if ($u->hasPermission('invoices.view'))
+                @foreach ($order->invoices as $inv)<p><a href="{{ route('admin.invoices.show', $inv) }}">{{ $inv->typeLabel() }} {{ $inv->number }}</a> · <a href="{{ route('admin.invoices.download', $inv) }}">PDF</a></p>@endforeach
+            @endif
+
+            @if ($order->status === 'pending_payment' && $u->hasPermission('payments.approve'))
+                <h2>Record a UPI / bank payment</h2>
+                <p class="muted small">Only after the money is in the account. The amount must be exactly {{ \App\Support\Money::inr($order->payableMinor()) }}; a transaction ID can be used once only.</p>
+                <form method="POST" action="{{ route('admin.orders.payment', $order) }}" class="admin-form admin-form-grid" data-loading-form>@csrf
+                    <label>Amount received (₹)<input type="number" name="amount" step="0.01" min="0.01" required value="{{ old('amount') }}"></label>
+                    <label>Method<select name="method">@foreach (\App\Models\PaymentReference::METHODS as $k => $l)<option value="{{ $k }}" @selected(old('method') === $k)>{{ $l }}</option>@endforeach</select></label>
+                    <label class="span-2">Transaction ID / UTR<input name="transaction_id" required minlength="4" maxlength="120" value="{{ old('transaction_id') }}"></label>
+                    <div class="span-2"><button class="admin-btn" type="submit">Record payment</button></div>
+                </form>
+            @endif
 
             @php
                 $canCancel = $u->hasPermission('orders.edit') && ! $order->paid_at && ! in_array($order->status, ['cancelled', 'refunded']);

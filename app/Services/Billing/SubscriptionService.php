@@ -48,7 +48,7 @@ class SubscriptionService
             'user_id' => $order->user_id, 'service_id' => $service->id, 'plan_id' => $item->plan_id, 'order_id' => $order->id,
             'billing_interval' => $item->billing_interval, 'anchor_day' => (int) $start->day,
             // Agreed price snapshot: what the customer accepted at checkout.
-            'price_minor' => $item->unit_minor, 'discount_percent' => (int) ($item->config['pricing']['discount_percent'] ?? 0),
+            'price_minor' => $item->config['agreed_unit_minor'] ?? $item->unit_minor, 'discount_percent' => (int) ($item->config['pricing']['discount_percent'] ?? 0),
             'currency' => $order->currency ?? 'INR', 'tax_class' => $item->config['pricing']['tax_class'] ?? null,
             'status' => S::ACTIVE, 'period_start' => $start, 'period_end' => $end, 'next_due_at' => $end,
         ]);

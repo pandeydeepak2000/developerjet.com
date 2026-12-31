@@ -199,12 +199,12 @@ class McpTools
     {
         $i = Invoice::where('user_id', $this->user->id)->whereNotNull('number')->find($id) ?? throw new McpNotFoundException('No invoice with that id on this account.');
 
-        return $this->invoiceRow($i) + ['title' => 'Invoice '.$i->number, 'url' => route('dashboard.invoices')];
+        return $this->invoiceRow($i) + ['title' => $i->typeLabel().' '.$i->number, 'url' => route('dashboard.invoices.show', $i)];
     }
 
     private function invoiceRow(Invoice $i): array
     {
-        return ['id' => $i->id, 'number' => $i->number, 'type' => $i->type, 'status' => $i->status, 'total' => Money::inr((int) $i->total_minor),
+        return ['id' => $i->id, 'number' => $i->number, 'type' => $i->isProforma() ? 'proforma' : $i->type, 'status' => $i->status, 'total' => Money::inr((int) $i->total_minor),
             'issued' => $i->issued_at?->toDateString(), 'due' => $i->due_at?->toDateString(), 'paid_at' => $i->paid_at?->toDateString()];
     }
 

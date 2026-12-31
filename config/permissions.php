@@ -18,9 +18,10 @@ return [
         'plans' => ['label' => 'Plans', 'actions' => ['view', 'create', 'edit', 'delete', 'approve']],
         'addons' => ['label' => 'Add-ons', 'actions' => ['view', 'create', 'edit', 'delete']],
         'orders' => ['label' => 'Orders', 'actions' => ['view', 'edit', 'approve', 'refund', 'export', 'assign']],
-        'payments' => ['label' => 'Payments', 'actions' => ['view', 'refund', 'export']],
+        // approve = record a UPI / bank payment for an unpaid order.
+        'payments' => ['label' => 'Payments', 'actions' => ['view', 'approve', 'refund', 'export']],
         'wallet' => ['label' => 'Wallet', 'actions' => ['view', 'create', 'approve', 'export']],
-        'invoices' => ['label' => 'Invoices', 'actions' => ['view', 'create', 'refund', 'export']],
+        'invoices' => ['label' => 'Invoices', 'actions' => ['view', 'create', 'edit', 'refund', 'export']],
         'subscriptions' => ['label' => 'Subscriptions', 'actions' => ['view', 'edit', 'export']],
         'servers' => ['label' => 'Servers', 'actions' => ['view', 'create', 'edit', 'delete', 'assign']],
         // Supplier purchase costs & margins (internal finance). Not granted to Technical Support by default.
@@ -49,8 +50,8 @@ return [
             'servers.*', 'deployments.*', 'projects.*', 'seo.*', 'tickets.*', 'docs.*', 'notifications.view', 'leads.*', 'supplier_costs.view', 'ai_connectors.*',
         ]],
         'billing-staff' => ['name' => 'Billing Staff', 'grants' => [
-            'dashboard.view', 'customers.view', 'orders.view', 'payments.view', 'payments.export', 'wallet.view', 'wallet.create', 'wallet.approve',
-            'invoices.view', 'invoices.create', 'invoices.export', 'subscriptions.view',
+            'dashboard.view', 'customers.view', 'orders.view', 'payments.view', 'payments.approve', 'payments.export', 'wallet.view', 'wallet.create', 'wallet.approve',
+            'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.export', 'subscriptions.view',
         ]],
         'technical-support' => ['name' => 'Technical Support', 'grants' => [
             'dashboard.view', 'customers.view', 'orders.view', 'servers.view', 'deployments.view', 'tickets.view', 'tickets.reply', 'tickets.edit', 'docs.view', 'leads.view', 'ai_connectors.view',

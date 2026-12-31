@@ -15,7 +15,7 @@ use Illuminate\View\View;
 
 class CustomerOrderController extends Controller
 {
-    public function show(Request $request, Order $order, GatewayManager $gateways, PaymentService $payments): View|RedirectResponse
+    public function show(Request $request, Order $order, GatewayManager $gateways, PaymentService $payments, OrderService $orders): View|RedirectResponse
     {
         $this->authorize('view', $order);
         $order->load('items', 'events', 'invoices');
@@ -38,6 +38,8 @@ class CustomerOrderController extends Controller
 
         return view('dashboard.order-show', [
             'order' => $order,
+            'walletPrice' => $orders->walletPrice($order),
+            'walletBalance' => (int) ($request->user()->wallet?->balance_minor ?? 0),
             'gateways' => $gateways->available(),
             'checkout' => $checkout,
             // Straight after "Place order" with Razorpay chosen, open the payment window immediately (one-time flash),
@@ -85,6 +87,27 @@ class CustomerOrderController extends Controller
             'failed' => ['error', 'The payment did not go through. No order was charged — you can try again or pay another way.'],
             default => ['status', 'We are confirming your payment with the payment provider. This page will show it as paid within a few minutes — no need to pay again.'],
         });
+    }
+
+    /** Pay the whole order from the wallet (no GST). Pressing twice never charges twice. */
+    public function payFromWallet(Order $order, OrderService $orders): RedirectResponse
+    {
+        $this->authorize('view', $order);
+        $wasUnpaid = $order->status === 'pending_payment';
+
+        try {
+            $order = $orders->payFromWallet($order);
+        } catch (OrderException $e) {
+            return redirect()->route('dashboard.orders.show', $order)->with('error', $e->getMessage());
+        }
+        if (! $order->paid_at) {
+            return redirect()->route('dashboard.orders.show', $order)->with('error', 'This order can no longer be paid.');
+        }
+        if ($wasUnpaid) {
+            Analytics::purchase($order);
+        }
+
+        return redirect()->route('dashboard.orders.show', $order)->with('success', 'Paid from your wallet. Thank you!');
     }
 
     public function cancel(Request $request, Order $order, OrderService $orders): RedirectResponse

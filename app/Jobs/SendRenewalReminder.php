@@ -56,7 +56,7 @@ class SendRenewalReminder implements ShouldQueue
 
         $reminder->increment('attempts');
         $template = self::TEMPLATES[explode(':', $reminder->kind)[0]] ?? 'renewal_reminder';
-        $support = trim(implode(' · ', array_filter([Setting::get('company.email'), Setting::get('sales.phone'), route('dashboard.tickets.create')])));
+        $support = trim(implode(' · ', array_filter([Setting::get('company.email'), route('dashboard.tickets.create')])));
 
         Mail::to($sub->user->email)->sendNow(new TemplatedMail($template, [
             'name' => $sub->user->name,

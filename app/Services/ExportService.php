@@ -68,11 +68,15 @@ class ExportService
                 fn (Order $o) => [$o->number, $o->user?->email, $o->status, $o->currency, $rs($o->subtotal_minor), $rs($o->discount_minor), $rs($o->tax_minor), $rs($o->total_minor), $rs($o->wallet_applied_minor), $o->payment_method, $d($o->paid_at), $d($o->created_at)],
             ],
             'invoices', 'renewals' => [
-                ['Number', 'Type', 'Customer email', 'Status', 'Subtotal', 'Tax', 'Total', 'Period start', 'Period end', 'Issued', 'Due', 'Paid'],
+                // "Invoices" is the sales / GST report: no proformas and no wallet top-ups. The GST split is printed nowhere else.
+                ['Number', 'Type', 'Customer email', 'Status', 'Subtotal', 'Tax', 'Total', 'Period start', 'Period end', 'Issued', 'Due', 'Paid', 'GST invoice', 'Client GSTIN', 'GST rate %', 'CGST', 'SGST', 'IGST'],
                 $range(Invoice::query()->with('user:id,email'), 'issued_at')
+                    ->when($type === 'invoices', fn ($q) => $q->sales())
                     ->when($type === 'renewals', fn ($q) => $q->whereNotNull('subscription_id'))
                     ->when($status, fn ($q) => $q->where('status', $status)),
-                fn (Invoice $i) => [$i->number, $i->type, $i->user?->email, $i->status, $rs($i->subtotal_minor), $rs($i->tax_minor), $rs($i->total_minor), $d($i->period_start), $d($i->period_end), $d($i->issued_at), $d($i->due_at), $d($i->paid_at)],
+                fn (Invoice $i) => [$i->number, $i->type, $i->user?->email, $i->status, $rs($i->subtotal_minor), $rs($i->tax_minor), $rs($i->total_minor), $d($i->period_start), $d($i->period_end), $d($i->issued_at), $d($i->due_at), $d($i->paid_at),
+                    $i->tax_type === null ? '' : ($i->tax_type === 'gst' ? 'yes' : 'no'), $i->billing_snapshot['customer']['gstin'] ?? '', $i->tax_rate_bp === null ? '' : number_format($i->tax_rate_bp / 100, 2, '.', ''),
+                    $rs($i->tax_split['cgst'] ?? null), $rs($i->tax_split['sgst'] ?? null), $rs($i->tax_split['igst'] ?? null)],
             ],
             'subscriptions' => [
                 ['ID', 'Customer email', 'Plan', 'Billing period', 'Status', 'Agreed price', 'Discount %', 'Paid through', 'Next due', 'Ends at period end', 'Renewal failures', 'Created'],
@@ -80,9 +84,9 @@ class ExportService
                 fn (Subscription $s) => [$s->id, $s->user?->email, $s->plan?->name, $s->billing_interval, $s->status, $rs($s->price_minor), (int) $s->discount_percent, $d($s->period_end), $d($s->next_due_at), $s->cancel_at_period_end ? 'yes' : 'no', (int) $s->renewal_failures, $d($s->created_at)],
             ],
             'wallet' => [
-                ['ID', 'Customer email', 'Type', 'Source', 'Amount', 'Balance after', 'Description', 'Created'],
+                ['ID', 'Customer email', 'Type', 'Source', 'Amount', 'Balance after', 'Transaction ID', 'Description', 'Created'],
                 $range(WalletTransaction::query()->with('wallet.user:id,email')),
-                fn (WalletTransaction $t) => [$t->id, $t->wallet?->user?->email, $t->type, $t->source, $rs($t->amount_minor), $rs($t->balance_after_minor), $t->description, $d($t->created_at)],
+                fn (WalletTransaction $t) => [$t->id, $t->wallet?->user?->email, $t->type, $t->source, $rs($t->amount_minor), $rs($t->balance_after_minor), $t->displayId(), $t->description, $d($t->created_at)],
             ],
             'tickets' => [
                 // Ticket bodies, private notes and attachments are never exported.

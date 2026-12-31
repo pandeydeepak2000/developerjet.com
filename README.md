@@ -1,6 +1,6 @@
 # DeveloperJet
 
-DeveloperJet (powered by AmbitionHost) sells self-hosted AI and developer hosting (Hermes CLI, Hermes Workspace, n8n, OpenClaw, AI Complete Bundle, Claude Code, Docker VPS, Node.js Hosting), AI All-Access API credit plans and quote-based digital services. It is one Laravel 12 app with three parts:
+DeveloperJet sells self-hosted AI and developer hosting (Hermes CLI, Hermes Workspace, n8n, OpenClaw, AI Complete Bundle, Claude Code, Docker VPS, Node.js Hosting), AI All-Access API credit plans and quote-based digital services. It is one Laravel 12 app with three parts:
 
 - **Website**: product pages, pricing, cart and checkout (Razorpay or wallet), help centre at `/docs`.
 - **Customer dashboard** (`/dashboard`): services with a server panel (live usage, root login, password change, reboot, reinstall), orders, invoices, wallet, subscriptions, tickets, quotes and projects.

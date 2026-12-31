@@ -48,7 +48,7 @@ class CustomerDashboardCompletenessTest extends TestCase
         $owner = $this->customer();
         $order = $this->placeOrder($owner, 'hermes-cli-launch', 'tok-own');
         PaymentAttempt::create(['order_id' => $order->id, 'gateway' => 'razorpay', 'mode' => 'test', 'gateway_order_id' => 'order_OWN', 'amount_minor' => 118000, 'status' => 'failed']);
-        $invoice = Invoice::create(['number' => 'ISO1', 'type' => 'invoice', 'order_id' => $order->id, 'user_id' => $owner->id, 'status' => 'unpaid', 'subtotal_minor' => 1, 'tax_minor' => 0, 'total_minor' => 1, 'issued_at' => now()]);
+        $invoice = Invoice::where('order_id', $order->id)->firstOrFail();
 
         $this->actingAs($owner, 'web')->get('/dashboard/payments')->assertOk()->assertSee($order->number);
 
@@ -56,6 +56,8 @@ class CustomerDashboardCompletenessTest extends TestCase
         $this->actingAs($other, 'web')->get('/dashboard/payments')->assertOk()->assertDontSee($order->number);
         $this->get('/dashboard/orders/'.$order->id)->assertNotFound();
         $this->get('/dashboard/invoices/'.$invoice->id.'/pdf')->assertNotFound();
+        $this->get('/dashboard/invoices/'.$invoice->id)->assertNotFound();
+        $this->post(route('dashboard.orders.pay-wallet', $order))->assertNotFound();
     }
 
     public function test_staff_accounts_see_a_link_to_the_staff_portal_not_the_admin_area(): void

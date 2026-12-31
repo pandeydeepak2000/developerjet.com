@@ -68,7 +68,7 @@ class OrderPaymentTest extends TestCase
         $this->assertSame('hermes-cli', $order->items->first()->config['category']);
         $this->assertStringStartsWith('DJ', $order->number);
         $this->assertDatabaseCount('services', 0);   // nothing provisioned before payment
-        $this->assertDatabaseCount('invoices', 0);   // no invoice for an unpaid order
+        $this->assertSame(['P-000001'], Invoice::pluck('number')->all()); // only a proforma before payment
     }
 
     public function test_double_submit_with_same_token_creates_one_order(): void
@@ -174,7 +174,8 @@ class OrderPaymentTest extends TestCase
 
         $this->assertSame(OrderStatus::PENDING_PAYMENT, $order->fresh()->status);
         $this->assertNull($order->fresh()->paid_at);
-        $this->assertDatabaseCount('invoices', 0);
+        $this->assertSame(0, Invoice::where('status', 'paid')->count());
+        $this->assertTrue(Invoice::firstOrFail()->isProforma());
     }
 
     public function test_browser_redirect_alone_is_not_proof_of_payment(): void
@@ -249,7 +250,8 @@ class OrderPaymentTest extends TestCase
 
         $this->assertSame(OrderStatus::PENDING_PAYMENT, $order->fresh()->status);
         $this->assertSame('amount_mismatch', $attempt->fresh()->status);
-        $this->assertDatabaseCount('invoices', 0);
+        $this->assertSame(0, Invoice::where('status', 'paid')->count());
+        $this->assertTrue(Invoice::firstOrFail()->isProforma());
     }
 
     public function test_failed_payment_event_is_recorded_and_order_stays_retryable(): void

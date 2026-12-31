@@ -11,7 +11,7 @@ use App\Support\Setting;
  */
 class TaxService
 {
-    public const CLASSES = ['standard' => 'Standard rate', 'reduced' => 'Reduced rate', 'exempt' => 'Exempt / zero-rated', 'wallet_topup' => 'Wallet deposit (pending tax review)'];
+    public const CLASSES = ['standard' => 'Standard rate', 'reduced' => 'Reduced rate', 'exempt' => 'Exempt / zero-rated'];
 
     public function configured(string $class): bool
     {

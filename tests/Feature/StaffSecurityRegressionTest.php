@@ -75,7 +75,7 @@ class StaffSecurityRegressionTest extends TestCase
         session()->forget('staff_reauth_at');
         $this->actingAs($super)->put('/admin/settings', ['section' => 'security', 'security__recaptcha__site_key' => 'site-key'])->assertRedirect();
         // Other sections are unaffected.
-        $this->actingAs($editor)->put('/admin/settings', ['section' => 'company', 'company__name' => 'AmbitionHost Pvt. Ltd.'])->assertRedirect();
+        $this->actingAs($editor)->put('/admin/settings', ['section' => 'company', 'company__name' => 'Example Company Pvt. Ltd.'])->assertRedirect();
     }
 
     public function test_recovery_code_and_totp_step_cannot_be_used_twice_by_parallel_requests(): void

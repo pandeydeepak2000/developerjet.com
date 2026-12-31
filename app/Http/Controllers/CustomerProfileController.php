@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Rules\ValidPhone;
+use App\Services\InvoiceService;
 use App\Support\Audit;
 use App\Support\BusinessAccount;
 use App\Support\PasswordRules;
@@ -46,7 +47,7 @@ class CustomerProfileController extends Controller
     }
 
     /** Saved billing details used on every invoice (no user id is accepted from the request). */
-    public function billing(Request $request): RedirectResponse
+    public function billing(Request $request, InvoiceService $invoices): RedirectResponse
     {
         // GSTIN only for India, tax / VAT ID only elsewhere; a business account in India must keep its GSTIN.
         BusinessAccount::normalise($request);
@@ -69,6 +70,8 @@ class CustomerProfileController extends Controller
         $user->save();
         if ($changed) {
             Audit::log('customer.billing.updated', $user, ['fields' => $changed], $user->id);
+            // A GSTIN added before paying turns the unpaid proforma into a GST invoice. Paid invoices never change.
+            $invoices->refreshUnpaid($user);
         }
 
         $back = $request->input('return') === 'checkout' ? route('checkout') : route('dashboard.profile').'#billing';

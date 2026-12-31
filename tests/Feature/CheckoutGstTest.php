@@ -70,16 +70,15 @@ class CheckoutGstTest extends TestCase
         $this->assertSame(100000, app(WalletService::class)->walletFor($user)->balance_minor); // 2000 - 1000
     }
 
-    public function test_wallet_that_cannot_cover_the_order_is_treated_as_an_online_payment(): void
+    public function test_wallet_that_cannot_cover_the_order_places_nothing(): void
     {
         $user = $this->customer();
         $this->fund($user, 300);
-        $order = $this->placeOrder($user, 'hermes-cli-launch', 'tok-partial', ['use_wallet' => 1]);
+        $this->actingAs($user)->post('/cart', ['plan' => 'hermes-cli-launch', 'billing_interval' => 'monthly']);
+        $this->withSession(['checkout_token' => 'tok-partial'])->post('/checkout', ['accept_terms' => 1, 'use_wallet' => 1])->assertSessionHas('error');
 
-        $this->assertSame(18000, $order->tax_minor);
-        $this->assertSame(118000, $order->total_minor);
-        $this->assertSame('online', $order->snapshot['payment_route']);
-        $this->assertSame(Order::find($order->id)->wallet_applied_minor, 30000);
+        $this->assertSame(0, Order::count());
+        $this->assertSame(30000, app(WalletService::class)->walletFor($user)->balance_minor);
     }
 
     public function test_admin_tax_setting_overrides_the_default(): void

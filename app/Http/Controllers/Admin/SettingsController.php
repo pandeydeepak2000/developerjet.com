@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\InvoiceService;
 use App\Services\MailDeliveryService;
+use App\Services\OrderException;
 use App\Services\Recaptcha;
-use App\Services\TaxService;
 use App\Support\Audit;
 use App\Support\Setting;
 use App\Support\StaffSecurity;
@@ -33,16 +34,15 @@ class SettingsController extends Controller
         }
 
         return [
-            'company' => ['title' => 'Company & invoicing', 'fields' => [
-                ['company.name', 'Legal company name', 'text', 'nullable|string|max:150', null, 'AmbitionHost Pvt. Ltd.'],
-                ['company.address', 'Billing address', 'textarea', 'nullable|string|max:500'],
-                ['company.gstin', 'Company GSTIN (shown on invoices only when set)', 'text', 'nullable|string|max:20'],
+            'company' => ['title' => 'Company & invoicing', 'note' => 'These details are printed on invoices only, never on the website. A client with a GSTIN gets a GST invoice from the registered company. Everyone else, and every order paid from the wallet, gets a normal invoice from DeveloperJet. The Sales number is used only to open WhatsApp from the Contact and Sales buttons; the buttons stay hidden until it is filled in.', 'fields' => [
+                ['company.name', 'GST invoice: registered company name', 'text', 'nullable|string|max:150'],
+                ['company.gstin', 'GST invoice: company GSTIN', 'text', 'nullable|string|max:15|regex:/^[0-9A-Z]{15}$/'],
+                ['company.address', 'GST invoice: registered address', 'textarea', 'nullable|string|max:500'],
+                ['invoice.normal_name', 'Normal invoice: seller name', 'text', 'nullable|string|max:150', null, 'DeveloperJet'],
                 ['company.email', 'Billing email', 'text', 'nullable|email|max:150'],
-                ['invoice.prefix', 'Invoice prefix (e.g. AUN)', 'text', 'nullable|alpha_num|max:10', null, 'INV'],
-                ['invoice.start_number', 'First invoice number (applies to a new prefix)', 'number', 'nullable|integer|min:1', null, 1],
-                ['invoice.pad', 'Number padding (digits)', 'number', 'nullable|integer|min:1|max:10', null, 5],
+                ['invoice.normal_address', 'Normal invoice: address', 'textarea', 'nullable|string|max:500'],
                 ['invoice.credit_prefix', 'Credit note prefix', 'text', 'nullable|alpha_num|max:10', null, 'CN'],
-                ['sales.phone', 'Sales team contact number (shown on Add Funds)', 'text', 'nullable|string|max:40'],
+                ['sales.phone', 'Sales WhatsApp number with country code', 'text', ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 \-]{10,20}$/']],
             ]],
             'analytics' => ['title' => 'Google Analytics & Search Console', 'note' => 'The Google tag is added to every public page and the customer dashboard on the live site (never to the admin or staff pages, and not on local or test copies). Untick it to switch the tag off. Search Console ownership is verified by public/googleaaca6daebf30f394.html — do not delete that file. Sitemap for Search Console: '.url('/sitemap.xml'), 'fields' => [
                 ['analytics.google_tag_enabled', 'Add the Google tag to the website', 'checkbox', 'nullable|boolean', null, true],
@@ -53,11 +53,9 @@ class SettingsController extends Controller
                 ['sales.notify_email_verified', 'An administrator has confirmed this mailbox receives mail', 'checkbox', 'nullable|boolean', null, false],
                 ['automation.customer_ack', 'Email customers an acknowledgement with their request reference', 'checkbox', 'nullable|boolean', null, true],
             ]],
-            'tax' => ['title' => 'Tax / GST', 'note' => 'Rates are percentages, e.g. 18. The standard rate defaults to 18% GST and applies to orders paid online (Razorpay). Orders paid fully from the customer wallet carry no GST. Enter a value here to override the default.', 'fields' => [
+            'tax' => ['title' => 'Tax / GST', 'note' => 'Rates are percentages, e.g. 18. The standard rate defaults to 18% GST and applies to orders paid online (Razorpay). Orders paid from the customer wallet, and money added to a wallet, carry no GST. Enter a value here to override the default.', 'fields' => [
                 ['tax.rate.standard', 'Standard rate (%)', 'text', 'nullable|numeric|between:0,100'],
                 ['tax.rate.reduced', 'Reduced rate (%)', 'text', 'nullable|numeric|between:0,100'],
-                ['tax.rate.wallet_topup', 'Wallet deposit rate (%)', 'text', 'nullable|numeric|between:0,100'],
-                ['wallet.tax_class', 'Tax class applied to wallet deposits', 'select', 'nullable|in:'.implode(',', array_keys(TaxService::CLASSES)), TaxService::CLASSES, 'wallet_topup'],
             ]],
             'billing' => ['title' => 'Billing & renewals', 'note' => 'Applies to recurring hosting subscriptions. The daily run (billing:run, 08:00) is idempotent. Customers always pay renewal invoices themselves — nothing is auto-charged. Live suspension needs a verified provider adapter; none exists yet, so suspensions and reactivations become staff tasks in Admin → Billing.', 'fields' => [
                 ['billing.invoice_days_before', 'Generate the renewal invoice this many days before the due date', 'number', 'nullable|integer|between:0,60', null, 7],
@@ -70,7 +68,7 @@ class SettingsController extends Controller
                 ['billing.suspension_requires_approval', 'Suspensions need staff approval', 'checkbox', 'nullable|boolean', null, true],
                 ['billing.live_suspension_enabled', 'Allow a verified provider adapter to suspend/reactivate (keep OFF until an adapter is verified and approved)', 'checkbox', 'nullable|boolean', null, false],
                 ['billing.reactivation_policy', 'Reactivation after payment', 'select', 'nullable|in:auto,manual', ['auto' => 'Use a verified adapter when available, otherwise staff task', 'manual' => 'Always a staff task'], 'auto'],
-                ['billing.payment_instructions', 'Payment instructions printed on renewal invoices', 'textarea', 'nullable|string|max:600'],
+                ['billing.payment_instructions', 'Payment instructions shown on the payment page of an unpaid order', 'textarea', 'nullable|string|max:600'],
             ]],
             'lifecycle' => ['title' => 'Cancellation, expiry & add-on policy', 'note' => 'Policy switches only — no refund or proration amounts are calculated automatically. Expired services are never deleted: staff receive a retention-review task and data is handled manually under your retention policy.', 'fields' => [
                 ['billing.cancellation_enabled', 'Customers can request cancellation from their dashboard', 'checkbox', 'nullable|boolean', null, true],
@@ -195,7 +193,7 @@ class SettingsController extends Controller
 
         $rules = [];
         foreach ($def['fields'] as $f) {
-            $rules[str_replace('.', '__', $f[0])] = explode('|', $f[3]);
+            $rules[str_replace('.', '__', $f[0])] = is_array($f[3]) ? $f[3] : explode('|', $f[3]);
         }
         $validator = Validator::make($this->flatten($request, $def), $rules);
         $data = $validator->validate();
@@ -222,6 +220,22 @@ class SettingsController extends Controller
         Audit::log('settings.updated', null, ['section' => $section, 'keys' => $changed]);
 
         return redirect()->to(self::sectionUrl($section))->with('success', $def['title'].' saved.');
+    }
+
+    /** The next number of the one invoice series. It can only move forward, past every number already issued. */
+    public function invoiceNumber(Request $request, InvoiceService $invoices): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('settings.edit'), 403);
+        $data = $request->validate(['next_number' => ['required', 'integer', 'min:1', 'max:999999999']]);
+        $back = redirect()->to(self::sectionUrl('company'));
+
+        try {
+            $invoices->setNextNumber((int) $data['next_number'], $request->user());
+        } catch (OrderException $e) {
+            return $back->with('error', $e->getMessage());
+        }
+
+        return $back->with('success', 'The next invoice will be number '.$data['next_number'].'.');
     }
 
     /** SMTP connection test: Super Admin only, recent re-authentication, sends NO email. */

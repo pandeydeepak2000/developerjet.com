@@ -22,6 +22,7 @@ use App\Http\Controllers\CustomerTicketController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\MarketingController;
+use App\Http\Controllers\SalesChatController;
 use App\Http\Controllers\ServicePanelController;
 use App\Http\Controllers\ServicesController;
 use App\Http\Controllers\SitemapController;
@@ -100,6 +101,9 @@ Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart', [CartController::class, 'store'])->middleware('throttle:30,1')->name('cart.store');
 Route::delete('/cart/{item}', [CartController::class, 'destroy'])->whereNumber('item')->name('cart.destroy');
 
+// Sales chat: opens WhatsApp without printing the number on any page.
+Route::get('/chat/sales', SalesChatController::class)->middleware('throttle:30,1')->name('chat.sales');
+
 // Verified customers only
 Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
@@ -115,6 +119,7 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
         Route::post('/orders/{order}/verify/{gateway}', [CustomerOrderController::class, 'verify'])->middleware('throttle:20,1')->whereIn('gateway', ['razorpay'])->name('dashboard.orders.verify');
         // Back from a hosted payment page (Dodo Payments): the payment is re-read from the provider's API.
         Route::get('/orders/{order}/return/{gateway}', [CustomerOrderController::class, 'returned'])->middleware('throttle:20,1')->whereIn('gateway', ['dodo'])->name('dashboard.orders.return');
+        Route::post('/orders/{order}/pay-wallet', [CustomerOrderController::class, 'payFromWallet'])->middleware('throttle:checkout')->name('dashboard.orders.pay-wallet');
         Route::delete('/orders/{order}', [CustomerOrderController::class, 'cancel'])->name('dashboard.orders.cancel');
 
         Route::get('/services', [DashboardController::class, 'services'])->name('dashboard.services');
@@ -152,6 +157,7 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
 
         Route::get('/invoices', [DashboardController::class, 'invoices'])->name('dashboard.invoices');
         Route::get('/payments', [DashboardController::class, 'payments'])->name('dashboard.payments');
+        Route::get('/invoices/{invoice}', [CustomerInvoiceController::class, 'show'])->name('dashboard.invoices.show');
         Route::get('/invoices/{invoice}/pdf', [CustomerInvoiceController::class, 'download'])->name('dashboard.invoices.download');
 
         Route::get('/tickets', [CustomerTicketController::class, 'index'])->name('dashboard.tickets');
@@ -278,7 +284,11 @@ Route::prefix('admin')->group(function () {
         Route::get('/wallet/customers', [Admin\WalletController::class, 'customers'])->middleware('throttle:120,1')->name('admin.wallet.customers');
         Route::post('/wallet/topups/{topup}/approve', [Admin\WalletController::class, 'approve'])->name('admin.wallet.approve');
         Route::post('/wallet/topups/{topup}/reject', [Admin\WalletController::class, 'reject'])->name('admin.wallet.reject');
+        Route::post('/wallet/add-funds', [Admin\WalletController::class, 'addFunds'])->name('admin.wallet.add-funds');
         Route::post('/wallet/adjust', [Admin\WalletController::class, 'adjust'])->name('admin.wallet.adjust');
+        Route::post('/orders/{order}/payment', [Admin\OrderController::class, 'recordPayment'])->name('admin.orders.payment');
+        Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->name('admin.invoices.show');
+        Route::put('/invoices/{invoice}', [Admin\InvoiceController::class, 'update'])->name('admin.invoices.update');
         Route::get('/invoices/{invoice}/pdf', [Admin\InvoiceController::class, 'download'])->name('admin.invoices.download');
 
         // Support
@@ -311,6 +321,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/settings/test-smtp', [Admin\SettingsController::class, 'testSmtp'])->middleware('throttle:10,1')->name('admin.settings.test-smtp');
         Route::get('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'edit'])->name('admin.settings.staff-portal');
         Route::post('/settings/recaptcha', [Admin\SettingsController::class, 'recaptcha'])->middleware('throttle:20,1')->name('admin.settings.recaptcha');
+        Route::post('/settings/invoice-number', [Admin\SettingsController::class, 'invoiceNumber'])->middleware('throttle:20,1')->name('admin.settings.invoice-number');
         Route::get('/settings/staff-portal/check', [Admin\StaffPortalSettingsController::class, 'check'])->middleware('throttle:60,1')->name('admin.settings.staff-portal.check');
         Route::put('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'update'])->middleware('throttle:10,1')->name('admin.settings.staff-portal.update');
 

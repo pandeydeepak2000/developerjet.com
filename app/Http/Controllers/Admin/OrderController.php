@@ -4,14 +4,18 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\PaymentReference;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\OrderException;
 use App\Services\OrderService;
+use App\Services\PaymentReferenceUsedException;
+use App\Services\Payments\PaymentService;
 use App\Support\Audit;
 use App\Support\OrderStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class OrderController extends Controller
@@ -85,6 +89,28 @@ class OrderController extends Controller
         }
 
         return back()->with('success', 'Order accepted. You can set it up now.');
+    }
+
+    /** The client paid this order by UPI or bank transfer: exact amount, and a transaction ID that was never used before. */
+    public function recordPayment(Request $request, Order $order, PaymentService $payments): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('payments.approve'), 403);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:10000000'],
+            'currency' => ['nullable', 'string', 'size:3'],
+            'method' => ['required', Rule::in(array_keys(PaymentReference::METHODS))],
+            'transaction_id' => ['required', 'string', 'min:4', 'max:120'],
+        ], ['transaction_id.required' => 'The transaction ID / UTR is required.']);
+
+        try {
+            $payments->recordManual($order, (int) round($data['amount'] * 100), $data['currency'] ?? 'INR', $data['method'], $data['transaction_id'], $request->user());
+        } catch (PaymentReferenceUsedException $e) {
+            return back()->withErrors(['transaction_id' => $e->getMessage()])->withInput();
+        } catch (OrderException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+
+        return back()->with('success', 'Payment recorded. The order is paid and its invoice is issued.');
     }
 
     public function cancel(Request $request, Order $order): RedirectResponse

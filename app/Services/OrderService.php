@@ -117,12 +117,8 @@ class OrderService
         }
 
         try {
-            // Paying the whole order from the wallet means no GST (owner rule); only when the wallet covers the
-            // GST-free total. A partial wallet payment is completed online, so that order is taxed as an online one.
-            $walletOnly = $useWallet && $renewalOf === null
-                && $this->wallets->walletFor($user)->balance_minor >= $this->computeLines($summary, true)['total'];
-
-            $order = DB::transaction(function () use ($user, $summary, $billing, $key, $renewalOf, $setup, $walletOnly) {
+            // Everything commits together. With the wallet, a balance that is too low throws and leaves no order behind.
+            $order = DB::transaction(function () use ($user, $summary, $billing, $key, $renewalOf, $setup, $useWallet) {
                 $order = Order::create([
                     'user_id' => $user->id,
                     'number' => 'TMP-'.Str::random(12),
@@ -131,7 +127,7 @@ class OrderService
                     'customer_snapshot' => array_filter(['name' => $user->name, 'email' => $user->email, 'phone' => $user->phone]) + $billing,
                 ]);
 
-                $priced = $this->computeLines($summary, $walletOnly);
+                $priced = $this->computeLines($summary);
 
                 foreach ($priced['lines'] as $row) {
                     // Setup choices from checkout (app address, AI provider; key already encrypted) travel with the item.
@@ -146,25 +142,28 @@ class OrderService
                     'number' => 'DJ'.now()->format('ym').str_pad((string) $order->id, 5, '0', STR_PAD_LEFT),
                     'subtotal_minor' => $priced['subtotal'], 'discount_minor' => $priced['discount'],
                     'tax_minor' => $priced['tax'], 'total_minor' => $priced['total'],
-                    'snapshot' => ['tax_configured' => $priced['tax_configured'], 'placed_at' => now()->toIso8601String()]
-                        + ($walletOnly ? ['payment_route' => 'wallet', 'tax_note' => 'Paid from wallet: no GST charged.'] : ['payment_route' => 'online'])
+                    'snapshot' => ['tax_configured' => $priced['tax_configured'], 'placed_at' => now()->toIso8601String(), 'payment_route' => 'online']
                         + ($renewalOf ? ['renewal_subscription_id' => $renewalOf] : []),
                 ]);
 
                 $this->event($order, 'status', null, S::PENDING_PAYMENT, 'Order placed.', $user->id);
 
+                if ($useWallet) {
+                    return $this->payFromWallet($order);
+                }
+                if ($renewalOf === null) {
+                    $this->invoices->issueProforma($order); // renewals get theirs with the renewal period
+                }
+
                 return $order;
             });
-        } catch (UniqueConstraintViolationException) {
-            return Order::where('idempotency_key', $key)->firstOrFail();
+        } catch (UniqueConstraintViolationException $e) {
+            // Only a double submit of the same checkout ends here with an order; anything else is a real error.
+            return Order::where('idempotency_key', $key)->first() ?? throw $e;
         }
 
         Audit::log('order.placed', $order, ['total_minor' => $order->total_minor], $user->id);
         $this->notifier->admin('new_order', "order:{$order->id}", "New order {$order->number} · ".Money::inr($order->total_minor));
-
-        if ($useWallet) {
-            $this->applyWallet($order);
-        }
 
         return $order->fresh();
     }
@@ -208,29 +207,47 @@ class OrderService
         ];
     }
 
-    /** Reserve wallet balance against an unpaid order (ledger debit). Settles the order if the wallet covers it all. */
-    public function applyWallet(Order $order): Order
+    /** What the order costs from the wallet: the price without GST, less anything an older order already took from it. */
+    public function walletPrice(Order $order): int
     {
-        if ($order->status !== S::PENDING_PAYMENT || $order->wallet_applied_minor > 0) {
-            return $order;
-        }
+        return max(0, (int) $order->subtotal_minor - (int) $order->discount_minor - (int) $order->wallet_applied_minor);
+    }
 
-        $wallet = $this->wallets->walletFor($order->user);
-        $apply = min($wallet->balance_minor, $order->total_minor);
+    /**
+     * Pay the whole order from the wallet: price only, no GST, never a part payment. The debit, the new totals and "Paid"
+     * are one transaction on a locked order, so a double click, refresh or retry can never charge twice.
+     */
+    public function payFromWallet(Order $order): Order
+    {
+        return DB::transaction(function () use ($order) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== S::PENDING_PAYMENT) {
+                return $locked;
+            }
 
-        if ($apply <= 0) {
-            return $order;
-        }
+            $net = (int) $locked->subtotal_minor - (int) $locked->discount_minor;
+            $before = (int) $locked->wallet_applied_minor;
+            try {
+                if ($net > $before) {
+                    $this->wallets->debit($locked->user, $net - $before, 'order', "order:{$locked->id}:wallet".($before ? '-rest' : ''), "Payment for order {$locked->number}");
+                } elseif ($net < $before) {
+                    $this->wallets->credit($locked->user, $before - $net, 'refund', "order:{$locked->id}:wallet-difference", "GST not due on order {$locked->number}: difference returned");
+                }
+            } catch (InsufficientFundsException) {
+                throw new OrderException('Your wallet balance is not enough for this order. Add funds to your wallet, or choose online payment.');
+            }
 
-        $this->wallets->debit($order->user, $apply, 'order', "order:{$order->id}:wallet", "Payment toward order {$order->number}");
-        $order->update(['wallet_applied_minor' => $apply]);
-        $this->event($order, 'payment', null, null, 'Wallet balance applied: '.Money::inr($apply));
+            foreach ($locked->items as $item) {
+                $item->update(['total_minor' => $item->total_minor - $item->tax_minor, 'tax_minor' => 0]);
+            }
+            $locked->update([
+                'tax_minor' => 0, 'total_minor' => $net, 'wallet_applied_minor' => $net,
+                'snapshot' => ['payment_route' => 'wallet', 'tax_note' => 'Paid from wallet: no GST charged.', 'tax_configured' => true] + ($locked->snapshot ?? []),
+            ]);
+            $this->event($locked, 'payment', null, null, 'Paid from wallet: '.Money::inr($net));
 
-        if ($order->payableMinor() === 0) {
-            $this->markPaid($order->fresh(), null, 'wallet');
-        }
-
-        return $order->fresh();
+            return $this->markPaid($locked, null, 'wallet');
+        });
     }
 
     public function event(Order $order, string $type, ?string $from, ?string $to, ?string $message, ?int $userId = null, bool $internal = false): void
@@ -282,7 +299,7 @@ class OrderService
     {
         $fulfil = false;
 
-        $order = DB::transaction(function () use ($order, $method, &$fulfil) {
+        $order = DB::transaction(function () use ($order, $attempt, $method, &$fulfil) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status === S::CANCELLED) {
@@ -294,7 +311,20 @@ class OrderService
             }
 
             if (S::isPaidState($locked->status)) {
+                if ($attempt && $this->isSecondPayment($locked, $attempt)) {
+                    $this->event($locked, 'payment', null, null, 'A second payment arrived for this paid order — refund it or add it to the wallet.', null, true);
+                    $this->notifier->admin('payment_failure', "order:{$locked->id}:second:{$attempt->id}", 'SECOND payment of '.Money::inr($attempt->amount_minor)." arrived for order {$locked->number}, which is already paid. Refund it or add it to the client's wallet.");
+                }
+
                 return $locked; // duplicate callback / retry
+            }
+
+            // Staff may have changed the proforma after the client opened the payment page: an old amount never pays it.
+            if ($attempt && (int) $attempt->amount_minor !== $locked->payableMinor()) {
+                $this->event($locked, 'payment', null, null, 'Payment of '.Money::inr($attempt->amount_minor).' received, but '.Money::inr($locked->payableMinor()).' is due — held for review.', null, true);
+                $this->notifier->admin('payment_failure', "order:{$locked->id}:amount:{$attempt->id}", 'Payment of '.Money::inr($attempt->amount_minor)." received for {$locked->number}, but ".Money::inr($locked->payableMinor()).' is due. Review it in Billing → Payment reconciliation.');
+
+                return $locked;
             }
 
             if ($locked->status === S::FAILED) {
@@ -305,24 +335,32 @@ class OrderService
             $this->transition($locked, S::PAID, null, 'Payment verified ('.$method.').', true);
             $this->transition($locked->fresh(), S::AWAITING_PROVISIONING, null, 'Queued for provisioning.');
             $this->fulfil($locked->fresh());
+            $this->invoices->issueForOrder($locked); // same transaction: a paid order always has its invoice
             $fulfil = true;
 
             return $locked->fresh();
         });
 
         if ($fulfil) {
-            Audit::log('order.paid', $order, ['method' => $method], $order->user_id);
-            $this->notifier->admin('payment_success', "order:{$order->id}", "Payment verified for {$order->number} · ".Money::inr($order->total_minor));
-            $this->notifier->customer('payment_success', "order:{$order->id}", $order->user, 'order_paid',
-                ['order' => $order->number, 'url' => route('dashboard.orders.show', $order)]);
-            $this->invoices->issueForOrder($order);
+            DB::afterCommit(function () use ($order, $method) {
+                Audit::log('order.paid', $order, ['method' => $method], $order->user_id);
+                $this->notifier->admin('payment_success', "order:{$order->id}", "Payment verified for {$order->number} · ".Money::inr($order->total_minor));
+                $this->notifier->customer('payment_success', "order:{$order->id}", $order->user, 'order_paid',
+                    ['order' => $order->number, 'url' => route('dashboard.orders.show', $order)]);
 
-            if (! isset($order->snapshot['renewal_subscription_id']) && $order->services()->where('status', 'pending_provisioning')->exists()) {
-                $this->notifier->admin('vps_assignment_required', "order:{$order->id}", "Order {$order->number} is paid and needs setup (a VPS, or an AI API key for AI All-Access).");
-            }
+                if (! isset($order->snapshot['renewal_subscription_id']) && $order->services()->where('status', 'pending_provisioning')->exists()) {
+                    $this->notifier->admin('vps_assignment_required', "order:{$order->id}", "Order {$order->number} is paid and needs setup (a VPS, or an AI API key for AI All-Access).");
+                }
+            });
         }
 
         return $order;
+    }
+
+    private function isSecondPayment(Order $order, PaymentAttempt $attempt): bool
+    {
+        return $order->payment_method !== $attempt->gateway
+            || $order->attempts()->where('status', 'verified')->where('id', '<', $attempt->id)->exists();
     }
 
     /**
@@ -450,6 +488,7 @@ class OrderService
 
         $order = $this->transition($order, S::CANCELLED, $actor, 'Cancelled: '.$reason);
         $order->update(['cancelled_at' => now(), 'cancel_reason' => $reason]);
+        $this->invoices->voidUnpaid($order);
 
         if ($order->wallet_applied_minor > 0) {
             $this->wallets->credit($order->user, $order->wallet_applied_minor, 'refund', "order:{$order->id}:wallet-release", "Wallet funds released from cancelled order {$order->number}");

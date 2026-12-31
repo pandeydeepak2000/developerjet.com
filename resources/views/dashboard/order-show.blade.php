@@ -25,8 +25,32 @@
     </div>
 
     @if ($order->status === 'pending_payment')
-        <div class="panel">
+        <div class="panel" id="pay">
             <h2>Payment</h2>
+            {{-- Both prices first, then the choice: the wallet pays the price without GST, online payment includes GST. --}}
+            <div class="pay-options" style="margin:12px 0">
+                <div class="pay-option is-static">
+                    <span class="pay-option__body">
+                        <strong>Wallet: {{ \App\Support\Money::inr($walletPrice) }}</strong>
+                        <small>{{ \App\Support\Money::inr($walletBalance) }} available{{ $walletBalance < $walletPrice ? ' · '.\App\Support\Money::inr($walletPrice - $walletBalance).' more needed' : '' }}</small>
+                    </span>
+                    <span class="pay-option__tag is-good">No GST</span>
+                    @if ($walletBalance >= $walletPrice)
+                        <form method="POST" action="{{ route('dashboard.orders.pay-wallet', $order) }}" data-loading-form>@csrf<button class="button-primary" type="submit">Pay {{ \App\Support\Money::inr($walletPrice) }} from wallet</button></form>
+                    @else
+                        <button class="button-primary" type="button" disabled>Pay from wallet</button>
+                        <a class="button-primary" href="{{ route('dashboard.wallet', ['amount' => (int) ceil(($walletPrice - $walletBalance) / 100)]) }}#add-funds">Add funds</a>
+                    @endif
+                </div>
+                <div class="pay-option is-static">
+                    <span class="pay-option__body">
+                        <strong>Online: {{ \App\Support\Money::inr($order->payableMinor()) }}</strong>
+                        <small>{{ \App\Support\Money::inr($order->subtotal_minor - $order->discount_minor) }}{{ $order->tax_minor ? ' + '.\App\Support\Money::inr($order->tax_minor).' GST' : '' }}</small>
+                    </span>
+                    @if ($order->tax_minor)<span class="pay-option__tag">GST included</span>@endif
+                </div>
+            </div>
+            @if ($instructions = \App\Support\Setting::get('billing.payment_instructions'))<p class="muted">{!! nl2br(e($instructions)) !!}</p>@endif
             @if ($checkout && ! empty($checkout['payload']['checkout_url']))
                 {{-- Hosted payment page (Dodo Payments): paid only after our server re-checks it with the provider. --}}
                 <p>Pay <strong>{{ \App\Support\Money::inr($order->payableMinor()) }}</strong> on the secure {{ $gateways[$checkout['gateway']]->label() }} page. Your order is confirmed only after we verify the payment on our servers.</p>
@@ -71,14 +95,14 @@
                     })();
                 </script>
             @elseif ($gateways)
-                <p class="muted">Choose how to pay:</p>
+                <p class="muted">Pay online with:</p>
                 <div class="btn-row">
                     @foreach ($gateways as $key => $gateway)
                         <a class="button-primary" href="{{ route('dashboard.orders.show', ['order' => $order, 'gateway' => $key]) }}">{{ $gateway->label() }}</a>
                     @endforeach
                 </div>
             @else
-                <x-empty-state title="Online payment unavailable" text="No payment method is enabled yet. Contact Sales or top up your wallet to complete this order." action="Contact Sales" :action-url="route('contact')" />
+                <x-empty-state title="Online payment unavailable" text="Online payment is not enabled yet. Pay from your wallet, or contact Sales." action="Contact Sales" :action-url="route('contact')" />
             @endif
             @if ($checkout && count($gateways) > 1)
                 <p class="muted small">Or pay with:
@@ -106,7 +130,7 @@
     @if ($order->invoices->isNotEmpty())
         <div class="panel"><h2>Invoices</h2>
             @foreach ($order->invoices as $invoice)
-                <a class="button-primary" href="{{ route('dashboard.invoices.download', $invoice) }}">Download {{ $invoice->number }} (PDF)</a>
+                <p><a href="{{ route('dashboard.invoices.show', $invoice) }}">{{ $invoice->typeLabel() }} {{ $invoice->number }}</a> · <a href="{{ route('dashboard.invoices.download', $invoice) }}">PDF</a></p>
             @endforeach
         </div>
     @endif

@@ -90,7 +90,7 @@ foreach ($jobs as $job) {
     $tocHtml = '<div class="toc"><h2>Contents</h2><ol>'.implode('', array_map(fn ($t) => "<li><a href=\"#{$t[0]}\">".htmlspecialchars($t[1]).'</a></li>', $toc)).'</ol></div>';
 
     $doc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>'.htmlspecialchars($title).'</title><style>'.$css.'</style></head><body>'
-        .'<section class="cover"><div class="brand">DeveloperJet · AmbitionHost Pvt. Ltd.</div><h1>'.htmlspecialchars($title).'</h1><p>'.htmlspecialchars($subtitle).'</p>'
+        .'<section class="cover"><div class="brand">DeveloperJet</div><h1>'.htmlspecialchars($title).'</h1><p>'.htmlspecialchars($subtitle).'</p>'
         .'<div class="note"><strong>Honesty note.</strong> '.$note.' Generated '.date('d M Y').'.</div></section>'
         .$tocHtml.$html.'</body></html>';
 

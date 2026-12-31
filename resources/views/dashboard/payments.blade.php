@@ -19,7 +19,7 @@
                     <tr>
                         <td>{{ $a->created_at->format('d M Y, H:i') }}</td>
                         <td>@if ($a->order)<a href="{{ route('dashboard.orders.show', $a->order) }}">{{ $a->order->number }}</a>@else — @endif</td>
-                        <td>{{ ucfirst($a->gateway) }}{{ $a->mode === 'test' ? ' (test mode)' : '' }}</td>
+                        <td>{{ \App\Support\InvoiceDocument::gatewayLabel($a->gateway) }}{{ $a->mode === 'test' ? ' (test mode)' : '' }}</td>
                         <td>{{ \App\Support\Money::inr($a->amount_minor) }}</td>
                         <td><x-status-badge :status="$a->status === 'created' ? 'pending' : $a->status" /></td>
                     </tr>

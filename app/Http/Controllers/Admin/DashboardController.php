@@ -53,7 +53,7 @@ class DashboardController extends Controller
                 'revenue' => (int) Order::whereIn('status', $paidStatuses)->sum('total_minor'),
                 'orders' => Order::count(),
                 'customers' => User::where('role', 'customer')->count(),
-                'invoices' => Invoice::where('type', 'invoice')->count(),
+                'invoices' => Invoice::sales()->where('type', 'invoice')->count(),
                 'awaiting' => Order::where('status', OrderStatus::AWAITING_PROVISIONING)->count(),
                 'tickets' => Ticket::whereIn('status', ['open', 'customer_reply'])->count(),
             ],
