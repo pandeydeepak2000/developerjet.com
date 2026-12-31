@@ -63,11 +63,15 @@ class UsdtPaymentTest extends TestCase
         }
         if (str_contains($url, 'trongrid')) {
             if (preg_match('#/transactions/([0-9a-f]{64})/events#', $url, $m)) {
+                if (collect($this->chain)->firstWhere('hash', $m[1])['second_page'] ?? false and ! str_contains($url, 'fingerprint=next')) {
+                    return Http::response(['success' => true, 'meta' => ['fingerprint' => 'next'], 'data' => [['transaction_id' => $m[1], 'event_index' => 0, 'event_name' => 'Approval', 'block_timestamp' => 0]]]);
+                }
+
                 return Http::response(['success' => true, 'data' => array_values(array_map(fn ($t) => [
                     'transaction_id' => $t['hash'], 'event_index' => $t['index'], 'event_name' => 'Transfer', 'block_timestamp' => $t['time'] * 1000,
                     'contract_address' => $t['contract'] ?? config('usdt.networks.trc20.contract'),
                     'result' => ['from' => '0x'.str_repeat('1', 40), 'to' => '0x'.UsdtAddress::tronHex($t['to'] ?? self::TRON), 'value' => $t['units']],
-                ], array_filter($this->chain, fn ($t) => $t['hash'] === $m[1])))]);
+                ], array_filter($this->chain, fn ($t) => $t['hash'] === $m[1] && empty($t['no_events']))))]);
             }
 
             return Http::response(['success' => true, 'meta' => [], 'data' => array_values(array_map(fn ($t) => [
@@ -268,8 +272,10 @@ class UsdtPaymentTest extends TestCase
         $this->post(route('dashboard.usdt.store'), ['network' => 'bep20', 'order' => $order->id, 'amount' => 1]); // the browser's amount is ignored
         $r = UsdtRequest::firstOrFail();
         $this->assertSame(118000, (int) $r->amount_minor);
-        $this->send($r);
+        $tx = $this->send($r);
         $this->later();
+        $this->assertSame([PaymentReference::where('used_for', 'order')->value('reference')], array_column(Invoice::where('order_id', $order->id)->sole()->payment_info['transactions'], 'id'));
+        $this->assertStringContainsStringIgnoringCase(substr($tx['hash'], 2), Invoice::where('order_id', $order->id)->sole()->payment_info['transactions'][0]['id']);
 
         $order->refresh();
         $this->assertNotNull($order->paid_at);
@@ -429,6 +435,28 @@ class UsdtPaymentTest extends TestCase
         }
         $this->assertSame(170000, $this->balance($user));
         $this->assertNotNull($b);
+    }
+
+    public function test_one_unreadable_transfer_does_not_hold_up_the_payments_of_others(): void
+    {
+        [$a, $b] = [$this->customer(), $this->customer()];
+        $this->send($this->topup($a), null, ['no_events' => true]);
+        $this->send($this->topup($b));
+        $this->later();
+        $this->assertSame([0, 100000], [$this->balance($a), $this->balance($b)]);
+
+        $this->later(30);
+        $this->chain[0]['no_events'] = false; // the service has caught up: it was not skipped
+        $this->later();
+        $this->assertSame([100000, 100000], [$this->balance($a), $this->balance($b)]);
+    }
+
+    public function test_a_transfer_on_the_second_page_of_a_transactions_events_is_found(): void
+    {
+        $user = $this->customer();
+        $this->send($this->topup($user), null, ['second_page' => true]);
+        $this->later();
+        $this->assertSame(100000, $this->balance($user));
     }
 
     public function test_page_looks_at_the_chain_at_most_every_15_seconds(): void

@@ -246,6 +246,29 @@ class SecurityRulesTest extends TestCase
         $this->post('/login', ['email' => 'a@example.com', 'password' => 'x'])->assertStatus(302);
     }
 
+    public function test_no_route_uses_up_the_rate_limit_of_another_route(): void
+    {
+        foreach (Route::getRoutes() as $route) {
+            foreach ($route->gatherMiddleware() as $middleware) {
+                $this->assertDoesNotMatchRegularExpression('/^throttle:\d/', (string) (is_string($middleware) ? $middleware : ''), $route->uri().': a plain throttle shares one counter with every other route.');
+            }
+        }
+
+        $client = $this->customer();
+        $service = Service::create(['user_id' => $client->id, 'label' => 'X', 'kind' => 'n8n', 'status' => 'pending_provisioning']);
+        $this->actingAs($client);
+        for ($i = 0; $i < 60; $i++) { // the page asks every five seconds
+            $this->get(route('dashboard.services.progress', $service))->assertOk();
+        }
+        $this->get(route('dashboard.services.progress', $service))->assertStatus(429); // same limits as before
+        $ticket = ['department_id' => Department::value('id'), 'subject' => 'Help me', 'body' => 'Please help', 'priority' => 'normal'];
+        for ($i = 0; $i < 10; $i++) {
+            $this->post(route('dashboard.tickets.store'), $ticket)->assertRedirect();
+        }
+        $this->post(route('dashboard.tickets.store'), $ticket)->assertStatus(429);
+        $this->actingAs($this->customer())->post(route('dashboard.tickets.store'), $ticket)->assertRedirect();
+    }
+
     private function saveRecaptchaKeys(): void
     {
         Setting::set('security.recaptcha.site_key', 'site-key-1');

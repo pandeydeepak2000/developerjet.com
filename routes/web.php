@@ -74,7 +74,7 @@ Route::view('/services/webdevelopment', 'pages.webdevelopment-pricing')->name('s
 Route::get('/services/{page}', [ServicesController::class, 'show'])->whereIn('page', array_keys(ServicesController::PAGES))->name('services.show');
 
 // Payment gateway webhooks: authenticated by signature, CSRF-exempt (see bootstrap/app.php)
-Route::post('/webhooks/{gateway}', [WebhookController::class, 'handle'])->middleware('throttle:240,1')->whereIn('gateway', ['razorpay', 'dodo'])->name('webhooks');
+Route::post('/webhooks/{gateway}', [WebhookController::class, 'handle'])->middleware('throttle:route-240')->whereIn('gateway', ['razorpay', 'dodo'])->name('webhooks');
 
 // Guest-only authentication
 Route::middleware('guest')->group(function () {
@@ -99,11 +99,11 @@ Route::middleware('auth')->group(function () {
 
 // Cart: open to guests, persisted per session and merged into the customer's cart on login
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-Route::post('/cart', [CartController::class, 'store'])->middleware('throttle:30,1')->name('cart.store');
+Route::post('/cart', [CartController::class, 'store'])->middleware('throttle:route-30')->name('cart.store');
 Route::delete('/cart/{item}', [CartController::class, 'destroy'])->whereNumber('item')->name('cart.destroy');
 
 // Sales chat: opens WhatsApp without printing the number on any page.
-Route::get('/chat/sales', SalesChatController::class)->middleware('throttle:30,1')->name('chat.sales');
+Route::get('/chat/sales', SalesChatController::class)->middleware('throttle:route-30')->name('chat.sales');
 
 // Verified customers only
 Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(function () {
@@ -111,25 +111,25 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
     Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
 
     Route::get('/services/{plan:slug}/request', [ServicesController::class, 'create'])->name('services.request.create');
-    Route::post('/services/{plan:slug}/request', [ServicesController::class, 'store'])->middleware('throttle:10,1')->name('services.request.store');
+    Route::post('/services/{plan:slug}/request', [ServicesController::class, 'store'])->middleware('throttle:route-10')->name('services.request.store');
 
     Route::prefix('dashboard')->group(function () {
         Route::get('/', [DashboardController::class, 'overview'])->name('dashboard');
         Route::get('/orders', [DashboardController::class, 'orders'])->name('dashboard.orders');
         Route::get('/orders/{order}', [CustomerOrderController::class, 'show'])->name('dashboard.orders.show');
-        Route::post('/orders/{order}/verify/{gateway}', [CustomerOrderController::class, 'verify'])->middleware('throttle:20,1')->whereIn('gateway', ['razorpay'])->name('dashboard.orders.verify');
+        Route::post('/orders/{order}/verify/{gateway}', [CustomerOrderController::class, 'verify'])->middleware('throttle:route-20')->whereIn('gateway', ['razorpay'])->name('dashboard.orders.verify');
         // Back from a hosted payment page (Dodo Payments): the payment is re-read from the provider's API.
-        Route::get('/orders/{order}/return/{gateway}', [CustomerOrderController::class, 'returned'])->middleware('throttle:20,1')->whereIn('gateway', ['dodo'])->name('dashboard.orders.return');
+        Route::get('/orders/{order}/return/{gateway}', [CustomerOrderController::class, 'returned'])->middleware('throttle:route-20')->whereIn('gateway', ['dodo'])->name('dashboard.orders.return');
         Route::post('/orders/{order}/pay-wallet', [CustomerOrderController::class, 'payFromWallet'])->middleware('throttle:checkout')->name('dashboard.orders.pay-wallet');
         Route::delete('/orders/{order}', [CustomerOrderController::class, 'cancel'])->name('dashboard.orders.cancel');
 
         Route::get('/services', [DashboardController::class, 'services'])->name('dashboard.services');
         Route::get('/services/{service}', [ServicePanelController::class, 'show'])->name('dashboard.services.show');
-        Route::get('/services/{service}/progress', [ServicePanelController::class, 'progress'])->middleware('throttle:60,1')->name('dashboard.services.progress');
-        Route::post('/services/{service}/ai', [ServicePanelController::class, 'configureAi'])->middleware('throttle:20,1')->name('dashboard.services.ai');
-        Route::post('/services/{service}/domain', [ServicePanelController::class, 'domain'])->middleware('throttle:20,1')->name('dashboard.services.domain');
-        Route::post('/services/{service}/verify-domain', [ServicePanelController::class, 'verifyDomain'])->middleware('throttle:10,1')->name('dashboard.services.verify-domain');
-        Route::post('/services/{service}/action/{action}', [ServicePanelController::class, 'action'])->whereIn('action', ['reboot', 'restart_app', 'reset_login', 'approve_device'])->middleware('throttle:6,1')->name('dashboard.services.action');
+        Route::get('/services/{service}/progress', [ServicePanelController::class, 'progress'])->middleware('throttle:route-60')->name('dashboard.services.progress');
+        Route::post('/services/{service}/ai', [ServicePanelController::class, 'configureAi'])->middleware('throttle:route-20')->name('dashboard.services.ai');
+        Route::post('/services/{service}/domain', [ServicePanelController::class, 'domain'])->middleware('throttle:route-20')->name('dashboard.services.domain');
+        Route::post('/services/{service}/verify-domain', [ServicePanelController::class, 'verifyDomain'])->middleware('throttle:route-10')->name('dashboard.services.verify-domain');
+        Route::post('/services/{service}/action/{action}', [ServicePanelController::class, 'action'])->whereIn('action', ['reboot', 'restart_app', 'reset_login', 'approve_device'])->middleware('throttle:route-6')->name('dashboard.services.action');
         Route::post('/services/{service}/app-secret', [ServicePanelController::class, 'appSecret'])->middleware('throttle:vps-sensitive')->name('dashboard.services.app-secret');
         Route::get('/services/{service}/stats', [ServicePanelController::class, 'stats'])->middleware('throttle:vps-stats')->name('dashboard.services.stats');
         Route::post('/services/{service}/root-password', [ServicePanelController::class, 'rootPassword'])->middleware('throttle:vps-sensitive')->name('dashboard.services.root-password');
@@ -140,25 +140,25 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
         Route::get('/usdt/{usdt}', [UsdtController::class, 'show'])->name('dashboard.usdt.show');
         Route::get('/usdt/{usdt}/status', [UsdtController::class, 'status'])->middleware('throttle:usdt-status')->name('dashboard.usdt.status');
         Route::post('/usdt/{usdt}/sent', [UsdtController::class, 'sent'])->middleware('throttle:usdt')->name('dashboard.usdt.sent');
-        Route::post('/wallet/topup', [WalletTopupController::class, 'store'])->middleware('throttle:10,1')->name('dashboard.wallet.topup');
+        Route::post('/wallet/topup', [WalletTopupController::class, 'store'])->middleware('throttle:route-10')->name('dashboard.wallet.topup');
 
         Route::get('/profile', [CustomerProfileController::class, 'show'])->name('dashboard.profile');
-        Route::put('/profile', [CustomerProfileController::class, 'update'])->middleware('throttle:20,1')->name('dashboard.profile.update');
+        Route::put('/profile', [CustomerProfileController::class, 'update'])->middleware('throttle:route-20')->name('dashboard.profile.update');
         Route::get('/api-keys', [CustomerApiKeyController::class, 'index'])->name('dashboard.keys');
-        Route::post('/api-keys', [CustomerApiKeyController::class, 'store'])->middleware('throttle:20,1')->name('dashboard.keys.store');
+        Route::post('/api-keys', [CustomerApiKeyController::class, 'store'])->middleware('throttle:route-20')->name('dashboard.keys.store');
         Route::delete('/api-keys/{key}', [CustomerApiKeyController::class, 'destroy'])->whereNumber('key')->name('dashboard.keys.destroy');
         // AI connectors (MCP): connect Claude / ChatGPT / Cline to this account. The token is shown once.
         Route::get('/ai-connectors', [CustomerMcpController::class, 'index'])->name('dashboard.mcp');
-        Route::post('/ai-connectors', [CustomerMcpController::class, 'store'])->middleware('throttle:10,1')->name('dashboard.mcp.store');
-        Route::post('/ai-connectors/{connection}/rotate', [CustomerMcpController::class, 'rotate'])->whereNumber('connection')->middleware('throttle:10,1')->name('dashboard.mcp.rotate');
-        Route::post('/ai-connectors/{connection}/revoke', [CustomerMcpController::class, 'revoke'])->whereNumber('connection')->middleware('throttle:20,1')->name('dashboard.mcp.revoke');
-        Route::put('/profile/billing', [CustomerProfileController::class, 'billing'])->middleware('throttle:20,1')->name('dashboard.profile.billing');
-        Route::put('/profile/password', [CustomerProfileController::class, 'password'])->middleware('throttle:10,1')->name('dashboard.profile.password');
+        Route::post('/ai-connectors', [CustomerMcpController::class, 'store'])->middleware('throttle:route-10')->name('dashboard.mcp.store');
+        Route::post('/ai-connectors/{connection}/rotate', [CustomerMcpController::class, 'rotate'])->whereNumber('connection')->middleware('throttle:route-10')->name('dashboard.mcp.rotate');
+        Route::post('/ai-connectors/{connection}/revoke', [CustomerMcpController::class, 'revoke'])->whereNumber('connection')->middleware('throttle:route-20')->name('dashboard.mcp.revoke');
+        Route::put('/profile/billing', [CustomerProfileController::class, 'billing'])->middleware('throttle:route-20')->name('dashboard.profile.billing');
+        Route::put('/profile/password', [CustomerProfileController::class, 'password'])->middleware('throttle:route-10')->name('dashboard.profile.password');
 
         Route::get('/subscriptions', [CustomerSubscriptionController::class, 'index'])->name('dashboard.subscriptions');
         Route::get('/subscriptions/{subscription}', [CustomerSubscriptionController::class, 'show'])->name('dashboard.subscriptions.show');
-        Route::post('/subscriptions/{subscription}/cancel', [CustomerSubscriptionController::class, 'requestCancellation'])->middleware('throttle:10,1')->name('dashboard.subscriptions.cancel');
-        Route::post('/subscriptions/{subscription}/cancel/{cancellation}/withdraw', [CustomerSubscriptionController::class, 'withdrawCancellation'])->middleware('throttle:10,1')->name('dashboard.subscriptions.cancel.withdraw');
+        Route::post('/subscriptions/{subscription}/cancel', [CustomerSubscriptionController::class, 'requestCancellation'])->middleware('throttle:route-10')->name('dashboard.subscriptions.cancel');
+        Route::post('/subscriptions/{subscription}/cancel/{cancellation}/withdraw', [CustomerSubscriptionController::class, 'withdrawCancellation'])->middleware('throttle:route-10')->name('dashboard.subscriptions.cancel.withdraw');
 
         Route::get('/invoices', [DashboardController::class, 'invoices'])->name('dashboard.invoices');
         Route::get('/payments', [DashboardController::class, 'payments'])->name('dashboard.payments');
@@ -167,9 +167,9 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
 
         Route::get('/tickets', [CustomerTicketController::class, 'index'])->name('dashboard.tickets');
         Route::get('/tickets/new', [CustomerTicketController::class, 'create'])->name('dashboard.tickets.create');
-        Route::post('/tickets', [CustomerTicketController::class, 'store'])->middleware('throttle:10,1')->name('dashboard.tickets.store');
+        Route::post('/tickets', [CustomerTicketController::class, 'store'])->middleware('throttle:route-10')->name('dashboard.tickets.store');
         Route::get('/tickets/{ticket}', [CustomerTicketController::class, 'show'])->name('dashboard.tickets.show');
-        Route::post('/tickets/{ticket}/reply', [CustomerTicketController::class, 'reply'])->middleware('throttle:20,1')->name('dashboard.tickets.reply');
+        Route::post('/tickets/{ticket}/reply', [CustomerTicketController::class, 'reply'])->middleware('throttle:route-20')->name('dashboard.tickets.reply');
         Route::post('/tickets/{ticket}/close', [CustomerTicketController::class, 'close'])->name('dashboard.tickets.close');
         Route::get('/tickets/{ticket}/attachments/{attachment}', [CustomerTicketController::class, 'attachment'])->name('dashboard.tickets.attachment');
 
@@ -180,12 +180,12 @@ Route::middleware(['auth', 'verified', 'impersonation.readonly'])->group(functio
 
         Route::get('/automation', [CustomerAutomationController::class, 'index'])->name('dashboard.automation');
         Route::get('/automation/{lead}', [CustomerAutomationController::class, 'show'])->whereNumber('lead')->name('dashboard.automation.show');
-        Route::post('/automation/{lead}/decision', [CustomerAutomationController::class, 'decide'])->whereNumber('lead')->middleware('throttle:10,1')->name('dashboard.automation.decide');
+        Route::post('/automation/{lead}/decision', [CustomerAutomationController::class, 'decide'])->whereNumber('lead')->middleware('throttle:route-10')->name('dashboard.automation.decide');
 
         Route::get('/projects', [CustomerProjectController::class, 'index'])->name('dashboard.projects');
         Route::get('/projects/{project}', [CustomerProjectController::class, 'show'])->name('dashboard.projects.show');
         Route::post('/projects/{project}/milestones/{milestone}', [CustomerProjectController::class, 'milestone'])->name('dashboard.projects.milestone');
-        Route::post('/projects/{project}/messages', [CustomerProjectController::class, 'message'])->middleware('throttle:30,1')->name('dashboard.projects.message');
+        Route::post('/projects/{project}/messages', [CustomerProjectController::class, 'message'])->middleware('throttle:route-30')->name('dashboard.projects.message');
         Route::post('/projects/{project}/seo-tasks/{task}', [CustomerProjectController::class, 'seoTask'])->name('dashboard.projects.seo-task');
         Route::get('/projects/{project}/attachments/{attachment}', [CustomerProjectController::class, 'attachment'])->name('dashboard.projects.attachment');
         Route::get('/projects/{project}/reports/{report}', [CustomerProjectController::class, 'report'])->name('dashboard.projects.report');
@@ -211,8 +211,8 @@ Route::prefix('staff/{portal}')->where(['portal' => '[a-z0-9-]{1,64}'])->middlew
     Route::post('/forgot-password', [Staff\StaffPasswordController::class, 'email'])->middleware(['throttle:password-reset', 'recaptcha'])->name('password.email');
     Route::get('/reset-password/{token}', [Staff\StaffPasswordController::class, 'edit'])->name('password.reset');
     Route::post('/reset-password', [Staff\StaffPasswordController::class, 'update'])->middleware(['throttle:password-reset', 'recaptcha'])->name('password.update');
-    Route::get('/invitation/{token}', [Staff\StaffInvitationController::class, 'show'])->middleware('throttle:30,1')->name('invitation');
-    Route::post('/invitation/{token}', [Staff\StaffInvitationController::class, 'accept'])->middleware('throttle:10,1')->name('invitation.accept');
+    Route::get('/invitation/{token}', [Staff\StaffInvitationController::class, 'show'])->middleware('throttle:route-30')->name('invitation');
+    Route::post('/invitation/{token}', [Staff\StaffInvitationController::class, 'accept'])->middleware('throttle:route-10')->name('invitation.accept');
 });
 
 Route::prefix('admin')->group(function () {
@@ -222,16 +222,16 @@ Route::prefix('admin')->group(function () {
         // My account (reachable even while a password change or MFA enrolment is still required)
         Route::get('/profile', [Admin\StaffProfileController::class, 'show'])->name('admin.profile');
         Route::put('/profile', [Admin\StaffProfileController::class, 'update'])->name('admin.profile.update');
-        Route::put('/profile/password', [Admin\StaffProfileController::class, 'password'])->middleware('throttle:10,1')->name('admin.profile.password');
-        Route::post('/profile/sessions', [Admin\StaffProfileController::class, 'signOutOthers'])->middleware('throttle:10,1')->name('admin.profile.sessions');
+        Route::put('/profile/password', [Admin\StaffProfileController::class, 'password'])->middleware('throttle:route-10')->name('admin.profile.password');
+        Route::post('/profile/sessions', [Admin\StaffProfileController::class, 'signOutOthers'])->middleware('throttle:route-10')->name('admin.profile.sessions');
         Route::get('/confirm-access', [Admin\StaffProfileController::class, 'confirmForm'])->name('admin.confirm-access');
-        Route::post('/confirm-access', [Admin\StaffProfileController::class, 'confirm'])->middleware('throttle:10,1')->name('admin.confirm-access.store');
+        Route::post('/confirm-access', [Admin\StaffProfileController::class, 'confirm'])->middleware('throttle:route-10')->name('admin.confirm-access.store');
 
         Route::get('/security', [Admin\SecurityController::class, 'show'])->name('admin.security');
         Route::post('/security/start', [Admin\SecurityController::class, 'start'])->name('admin.security.start');
-        Route::post('/security/confirm', [Admin\SecurityController::class, 'confirm'])->middleware('throttle:10,1')->name('admin.security.confirm');
-        Route::post('/security/recovery-codes', [Admin\SecurityController::class, 'regenerate'])->middleware('throttle:10,1')->name('admin.security.recovery-codes');
-        Route::post('/security/disable', [Admin\SecurityController::class, 'disable'])->middleware('throttle:10,1')->name('admin.security.disable');
+        Route::post('/security/confirm', [Admin\SecurityController::class, 'confirm'])->middleware('throttle:route-10')->name('admin.security.confirm');
+        Route::post('/security/recovery-codes', [Admin\SecurityController::class, 'regenerate'])->middleware('throttle:route-10')->name('admin.security.recovery-codes');
+        Route::post('/security/disable', [Admin\SecurityController::class, 'disable'])->middleware('throttle:route-10')->name('admin.security.disable');
         Route::post('/staff/{user}/reset-mfa', [Admin\SecurityController::class, 'reset'])->middleware('staff.reauth')->name('admin.staff.reset-mfa');
         Route::get('/', Admin\DashboardController::class)->middleware('permission:dashboard.view')->name('admin.dashboard');
 
@@ -255,13 +255,13 @@ Route::prefix('admin')->group(function () {
         Route::get('/services/{service}/reboot-status', [Admin\DeploymentController::class, 'rebootStatus'])->middleware('throttle:vps-stats')->name('admin.services.reboot-status');
         Route::post('/services/{service}/access', [Admin\DeploymentController::class, 'deliverAccess'])->name('admin.services.access');
         Route::post('/services/{service}/access-status', [Admin\DeploymentController::class, 'accessStatus'])->name('admin.services.access-status');
-        Route::post('/services/{service}/deploy', [Admin\DeploymentController::class, 'deploy'])->middleware('throttle:20,1')->name('admin.services.deploy');
+        Route::post('/services/{service}/deploy', [Admin\DeploymentController::class, 'deploy'])->middleware('throttle:route-20')->name('admin.services.deploy');
         Route::get('/deployments/{deployment}', [Admin\DeploymentController::class, 'show'])->name('admin.deployments.show');
         Route::get('/deployments/{deployment}/log', [Admin\DeploymentController::class, 'log'])->name('admin.deployments.log');
         Route::get('/infrastructure', [Admin\InfrastructureController::class, 'index'])->name('admin.infrastructure');
-        Route::post('/servers/{server}/request-suspension', [Admin\InfrastructureController::class, 'requestSuspension'])->middleware('throttle:20,1')->name('admin.servers.suspend');
-        Route::post('/settings/test-notification', [Admin\InfrastructureController::class, 'testNotification'])->middleware('throttle:10,1')->name('admin.settings.test-notification');
-        Route::post('/notifications/{log}/retry', [Admin\InfrastructureController::class, 'retryNotification'])->middleware('throttle:30,1')->name('admin.notifications.retry');
+        Route::post('/servers/{server}/request-suspension', [Admin\InfrastructureController::class, 'requestSuspension'])->middleware('throttle:route-20')->name('admin.servers.suspend');
+        Route::post('/settings/test-notification', [Admin\InfrastructureController::class, 'testNotification'])->middleware('throttle:route-10')->name('admin.settings.test-notification');
+        Route::post('/notifications/{log}/retry', [Admin\InfrastructureController::class, 'retryNotification'])->middleware('throttle:route-30')->name('admin.notifications.retry');
         Route::post('/provisioning-mode', [Admin\DeploymentController::class, 'mode'])->name('admin.provisioning.mode');
 
         // Catalogue
@@ -275,18 +275,18 @@ Route::prefix('admin')->group(function () {
         // Wallet & invoices
         Route::get('/billing', [Admin\BillingController::class, 'index'])->name('admin.billing.index');
         Route::get('/billing/subscriptions/{subscription}', [Admin\BillingController::class, 'show'])->name('admin.billing.show');
-        Route::post('/billing/subscriptions/{subscription}/action', [Admin\BillingController::class, 'action'])->middleware('throttle:60,1')->name('admin.billing.action');
-        Route::post('/billing/reminders/{reminder}/retry', [Admin\BillingController::class, 'retryReminder'])->middleware('throttle:30,1')->name('admin.billing.reminders.retry');
+        Route::post('/billing/subscriptions/{subscription}/action', [Admin\BillingController::class, 'action'])->middleware('throttle:route-60')->name('admin.billing.action');
+        Route::post('/billing/reminders/{reminder}/retry', [Admin\BillingController::class, 'retryReminder'])->middleware('throttle:route-30')->name('admin.billing.reminders.retry');
         Route::post('/billing/cancellations/{cancellation}', [Admin\BillingController::class, 'reviewCancellation'])->name('admin.billing.cancellations.review');
-        Route::post('/billing/subscriptions/{subscription}/retry', [Admin\BillingController::class, 'retryRenewal'])->middleware('throttle:30,1')->name('admin.billing.retry');
+        Route::post('/billing/subscriptions/{subscription}/retry', [Admin\BillingController::class, 'retryRenewal'])->middleware('throttle:route-30')->name('admin.billing.retry');
         Route::post('/billing/subscriptions/{subscription}/addons', [Admin\BillingController::class, 'addAddon'])->middleware('staff.reauth')->name('admin.billing.addons.store');
         Route::delete('/billing/subscriptions/{subscription}/addons/{addon}', [Admin\BillingController::class, 'removeAddon'])->name('admin.billing.addons.destroy');
         Route::get('/billing-ops', [Admin\BillingOpsController::class, 'index'])->name('admin.billing-ops');
         Route::get('/exports', [Admin\ExportController::class, 'index'])->name('admin.exports');
-        Route::get('/exports/{type}', [Admin\ExportController::class, 'download'])->middleware('throttle:20,1')->where('type', '[a-z_]+')->name('admin.exports.download');
-        Route::post('/billing-ops/reconcile', [Admin\BillingOpsController::class, 'reconcile'])->middleware('throttle:6,1')->name('admin.billing-ops.reconcile');
+        Route::get('/exports/{type}', [Admin\ExportController::class, 'download'])->middleware('throttle:route-20')->where('type', '[a-z_]+')->name('admin.exports.download');
+        Route::post('/billing-ops/reconcile', [Admin\BillingOpsController::class, 'reconcile'])->middleware('throttle:route-6')->name('admin.billing-ops.reconcile');
         Route::get('/wallet', [Admin\WalletController::class, 'index'])->name('admin.wallet.index');
-        Route::get('/wallet/customers', [Admin\WalletController::class, 'customers'])->middleware('throttle:120,1')->name('admin.wallet.customers');
+        Route::get('/wallet/customers', [Admin\WalletController::class, 'customers'])->middleware('throttle:route-120')->name('admin.wallet.customers');
         Route::post('/wallet/topups/{topup}/approve', [Admin\WalletController::class, 'approve'])->name('admin.wallet.approve');
         Route::post('/wallet/topups/{topup}/reject', [Admin\WalletController::class, 'reject'])->name('admin.wallet.reject');
         Route::get('/usdt', [Admin\UsdtController::class, 'index'])->name('admin.usdt.index');
@@ -307,7 +307,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/tickets/{ticket}/status', [Admin\TicketController::class, 'status'])->name('admin.tickets.status');
         Route::post('/tickets/{ticket}/priority', [Admin\TicketController::class, 'priority'])->name('admin.tickets.priority');
         Route::post('/tickets/{ticket}/transfer', [Admin\TicketController::class, 'transfer'])->name('admin.tickets.transfer');
-        Route::post('/tickets/{ticket}/escalate', [Admin\TicketController::class, 'escalate'])->middleware('throttle:30,1')->name('admin.tickets.escalate');
+        Route::post('/tickets/{ticket}/escalate', [Admin\TicketController::class, 'escalate'])->middleware('throttle:route-30')->name('admin.tickets.escalate');
         Route::get('/tickets/{ticket}/attachments/{attachment}', [Admin\TicketController::class, 'attachment'])->name('admin.tickets.attachment');
 
         // Staff, roles, settings
@@ -315,7 +315,7 @@ Route::prefix('admin')->group(function () {
         Route::post('/staff', [Admin\StaffController::class, 'store'])->name('admin.staff.store');
         Route::put('/staff/{user}', [Admin\StaffController::class, 'update'])->middleware('staff.reauth')->name('admin.staff.update');
         Route::get('/staff/{user}', [Admin\StaffController::class, 'show'])->whereNumber('user')->name('admin.staff.show');
-        Route::post('/staff/invitations', [Admin\StaffController::class, 'invite'])->middleware('throttle:20,1')->name('admin.staff.invite');
+        Route::post('/staff/invitations', [Admin\StaffController::class, 'invite'])->middleware('throttle:route-20')->name('admin.staff.invite');
         Route::post('/staff/invitations/{invitation}/revoke', [Admin\StaffController::class, 'revokeInvitation'])->name('admin.staff.invitations.revoke');
         Route::post('/staff/{user}/suspend', [Admin\StaffController::class, 'suspend'])->middleware('staff.reauth')->name('admin.staff.suspend');
         Route::post('/staff/{user}/reactivate', [Admin\StaffController::class, 'reactivate'])->middleware('staff.reauth')->name('admin.staff.reactivate');
@@ -326,25 +326,25 @@ Route::prefix('admin')->group(function () {
         Route::delete('/roles/{role}', [Admin\StaffController::class, 'destroyRole'])->name('admin.roles.destroy');
         Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('admin.settings.edit');
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('admin.settings.update');
-        Route::post('/settings/test-smtp', [Admin\SettingsController::class, 'testSmtp'])->middleware('throttle:10,1')->name('admin.settings.test-smtp');
+        Route::post('/settings/test-smtp', [Admin\SettingsController::class, 'testSmtp'])->middleware('throttle:route-10')->name('admin.settings.test-smtp');
         Route::get('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'edit'])->name('admin.settings.staff-portal');
-        Route::post('/settings/usdt-test', [Admin\SettingsController::class, 'testUsdt'])->middleware('throttle:20,1')->name('admin.settings.usdt-test');
-        Route::post('/settings/recaptcha', [Admin\SettingsController::class, 'recaptcha'])->middleware('throttle:20,1')->name('admin.settings.recaptcha');
-        Route::post('/settings/invoice-number', [Admin\SettingsController::class, 'invoiceNumber'])->middleware('throttle:20,1')->name('admin.settings.invoice-number');
-        Route::get('/settings/staff-portal/check', [Admin\StaffPortalSettingsController::class, 'check'])->middleware('throttle:60,1')->name('admin.settings.staff-portal.check');
-        Route::put('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'update'])->middleware('throttle:10,1')->name('admin.settings.staff-portal.update');
+        Route::post('/settings/usdt-test', [Admin\SettingsController::class, 'testUsdt'])->middleware('throttle:route-20')->name('admin.settings.usdt-test');
+        Route::post('/settings/recaptcha', [Admin\SettingsController::class, 'recaptcha'])->middleware('throttle:route-20')->name('admin.settings.recaptcha');
+        Route::post('/settings/invoice-number', [Admin\SettingsController::class, 'invoiceNumber'])->middleware('throttle:route-20')->name('admin.settings.invoice-number');
+        Route::get('/settings/staff-portal/check', [Admin\StaffPortalSettingsController::class, 'check'])->middleware('throttle:route-60')->name('admin.settings.staff-portal.check');
+        Route::put('/settings/staff-portal', [Admin\StaffPortalSettingsController::class, 'update'])->middleware('throttle:route-10')->name('admin.settings.staff-portal.update');
 
         // User Manager: one place for Customers + Staff (Support / Sales teams), email change, impersonation.
         Route::get('/users', [Admin\UserManagerController::class, 'index'])->name('admin.users.index');
-        Route::post('/users', [Admin\UserManagerController::class, 'store'])->middleware('throttle:30,1')->name('admin.users.store');
+        Route::post('/users', [Admin\UserManagerController::class, 'store'])->middleware('throttle:route-30')->name('admin.users.store');
         Route::get('/users/{user}', [Admin\UserManagerController::class, 'show'])->whereNumber('user')->name('admin.users.show');
         Route::post('/users/{user}/email', [Admin\UserManagerController::class, 'updateEmail'])->whereNumber('user')->middleware('staff.reauth')->name('admin.users.email');
-        Route::post('/users/{user}/impersonate', [Admin\UserManagerController::class, 'impersonate'])->whereNumber('user')->middleware(['staff.reauth', 'throttle:10,1'])->name('admin.users.impersonate');
+        Route::post('/users/{user}/impersonate', [Admin\UserManagerController::class, 'impersonate'])->whereNumber('user')->middleware(['staff.reauth', 'throttle:route-10'])->name('admin.users.impersonate');
         Route::post('/impersonation/exit', [Admin\UserManagerController::class, 'exitImpersonation'])->name('admin.impersonation.exit');
 
         // AI connectors (MCP): oversight of customers' Claude / ChatGPT / Cline connections. Token-revealing actions re-auth.
         Route::get('/ai-connectors', [Admin\McpController::class, 'index'])->name('admin.mcp.index');
-        Route::post('/ai-connectors', [Admin\McpController::class, 'store'])->middleware(['staff.reauth', 'throttle:20,1'])->name('admin.mcp.store');
+        Route::post('/ai-connectors', [Admin\McpController::class, 'store'])->middleware(['staff.reauth', 'throttle:route-20'])->name('admin.mcp.store');
         Route::post('/ai-connectors/server', [Admin\McpController::class, 'toggle'])->middleware('staff.reauth')->name('admin.mcp.toggle');
         Route::get('/ai-connectors/{connection}', [Admin\McpController::class, 'show'])->whereNumber('connection')->name('admin.mcp.show');
         Route::put('/ai-connectors/{connection}', [Admin\McpController::class, 'update'])->whereNumber('connection')->name('admin.mcp.update');
@@ -357,7 +357,7 @@ Route::prefix('admin')->group(function () {
         Route::get('/leads/{lead}', [Admin\AutomationLeadController::class, 'show'])->whereNumber('lead')->name('admin.leads.show');
         Route::post('/leads/{lead}/status', [Admin\AutomationLeadController::class, 'status'])->whereNumber('lead')->name('admin.leads.status');
         Route::post('/leads/{lead}/note', [Admin\AutomationLeadController::class, 'note'])->whereNumber('lead')->name('admin.leads.note');
-        Route::post('/leads/{lead}/request-info', [Admin\AutomationLeadController::class, 'requestInfo'])->whereNumber('lead')->middleware('throttle:20,1')->name('admin.leads.request-info');
+        Route::post('/leads/{lead}/request-info', [Admin\AutomationLeadController::class, 'requestInfo'])->whereNumber('lead')->middleware('throttle:route-20')->name('admin.leads.request-info');
         Route::post('/leads/{lead}/quote', [Admin\AutomationLeadController::class, 'quote'])->whereNumber('lead')->name('admin.leads.quote');
         Route::post('/leads/{lead}/assign', [Admin\AutomationLeadController::class, 'assign'])->whereNumber('lead')->name('admin.leads.assign');
         Route::post('/leads/{lead}/follow-up', [Admin\AutomationLeadController::class, 'followUp'])->whereNumber('lead')->name('admin.leads.follow-up');

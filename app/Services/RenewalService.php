@@ -36,7 +36,8 @@ class RenewalService
         $stats += $this->lifecycle->process($now);
 
         Subscription::with('user', 'plan', 'service')
-            ->whereIn('status', S::OPEN_STATES)->whereNotNull('next_due_at')
+            // Suspended ones only so that their unpaid invoice stays payable; nothing else happens to them here.
+            ->whereIn('status', [...S::OPEN_STATES, S::SUSPENDED])->whereNotNull('next_due_at')
             ->where('next_due_at', '<=', $now->copy()->addDays(max(BillingSettings::invoiceDaysBefore(), BillingSettings::beforeOffsets()[0] ?? 0))->endOfDay())
             ->chunkById(100, function ($chunk) use (&$stats, $now) {
                 foreach ($chunk as $sub) {
@@ -67,13 +68,14 @@ class RenewalService
 
         // 1. Renewal invoice (also generated late if the run was down for a while).
         $invoice = Invoice::where('subscription_id', $sub->id)->where('period_start', $due)->first();
-        if (! $invoice && $now->gte($due->copy()->subDays(BillingSettings::invoiceDaysBefore())->startOfDay())) {
-            $invoice = $this->subs->ensureRenewalInvoice($sub);
-            if ($invoice) {
-                $stats['invoices']++;
-            }
+        $suspended = $sub->status === S::SUSPENDED;
+        $issue = $invoice ? $this->subs->needsNewOrder($invoice) // its order was cancelled: make it payable again
+            : ! $suspended && $now->gte($due->copy()->subDays(BillingSettings::invoiceDaysBefore())->startOfDay());
+        if ($issue && ($issued = $this->subs->ensureRenewalInvoice($sub))) {
+            $invoice = $issued;
+            $stats['invoices']++;
         }
-        if (! $invoice) {
+        if (! $invoice || $suspended) {
             return; // nothing billable yet (or no agreed price: staff were alerted)
         }
         if ($invoice->status !== 'unpaid') {

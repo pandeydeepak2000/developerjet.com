@@ -98,7 +98,7 @@ class PaymentService
         }
 
         if (! $paymentId) {
-            return $order->fresh()->status === S::PENDING_PAYMENT ? 'pending' : 'paid';
+            return $order->fresh()->paid_at ? 'paid' : 'pending';
         }
 
         $payment = $gateway->fetchPayment($paymentId);
@@ -258,22 +258,33 @@ class PaymentService
     public function reconcile(int $olderThanMinutes = 10): int
     {
         $settled = 0;
+        $problem = null;
 
-        PaymentAttempt::where('status', 'created')->whereNotNull('gateway_order_id')
-            ->where('created_at', '<', now()->subMinutes($olderThanMinutes))->with('order')->each(function (PaymentAttempt $attempt) use (&$settled) {
+        // "Failed" is one try: the client can try again in the same payment window, so those are asked about for a week.
+        PaymentAttempt::where(fn ($q) => $q->where('status', 'created')
+            ->orWhere(fn ($q) => $q->where('status', 'failed')->where('created_at', '>', now()->subDays(7))))
+            ->whereNotNull('gateway_order_id')->where('created_at', '<', now()->subMinutes($olderThanMinutes))->with('order')
+            ->eachById(function (PaymentAttempt $attempt) use (&$settled, &$problem) {
                 $gateway = $this->gateways->get($attempt->gateway);
 
                 if (! $gateway->isAvailable()) {
                     return;
                 }
 
-                foreach ($gateway->capturedPayments($attempt->gateway_order_id) as $payment) {
+                try {
+                    $captured = $gateway->capturedPayments($attempt->gateway_order_id);
+                } catch (GatewayUnavailableException $e) {
+                    $problem = $e; // e.g. an order of the other mode: the rest is still checked
+
+                    return;
+                }
+                foreach ($captured as $payment) {
                     $this->settle($attempt, $payment['id'], $payment['amount_minor']);
                     $settled++;
                     break;
                 }
             });
 
-        return $settled;
+        return $problem ? throw $problem : $settled;
     }
 }

@@ -140,6 +140,10 @@ class WalletBillingTest extends TestCase
         $this->assertStringStartsWith('https://wa.me/919876543210?text=', $target);
         $this->assertStringContainsString('₹750', rawurldecode($target));
 
+        // Malformed addresses never end in an error page.
+        $this->get('/chat/sales?topup[]=1')->assertRedirect();
+        $this->get('/dashboard/wallet?amount[]=1')->assertOk();
+
         // Another client's request is never described.
         $this->assertStringNotContainsString('750', rawurldecode($this->actingAs($this->customer())->get($link)->headers->get('Location')));
     }

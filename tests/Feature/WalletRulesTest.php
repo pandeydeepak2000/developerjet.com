@@ -94,6 +94,18 @@ class WalletRulesTest extends TestCase
         $wallets->credit($client, 200, 'refund', 'order:1:refund');
     }
 
+    /** wallet_transactions.reference holds 120 characters; MySQL refuses anything longer (SQLite does not). */
+    public function test_the_longest_accepted_transaction_id_fits_the_ledger(): void
+    {
+        $client = $this->customer();
+        $id = str_repeat('A1', 60);
+        $this->actingAs($this->staff())->post(route('admin.wallet.adjust'), ['email' => $client->email, 'type' => 'credit', 'amount' => 5, 'reason' => 'Correction', 'transaction_id' => $id])->assertSessionHas('success');
+
+        $tx = WalletTransaction::firstOrFail();
+        $this->assertSame($id, $tx->transaction_id);
+        $this->assertLessThanOrEqual(120, strlen($tx->reference));
+    }
+
     public function test_wallet_actions_need_their_permissions(): void
     {
         $client = $this->customer();

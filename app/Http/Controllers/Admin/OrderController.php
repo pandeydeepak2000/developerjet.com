@@ -67,7 +67,7 @@ class OrderController extends Controller
     public function assign(Request $request, Order $order): RedirectResponse
     {
         abort_unless($request->user()->hasPermission('orders.assign'), 403);
-        $data = $request->validate(['assigned_to' => ['nullable', 'exists:users,id']]);
+        $data = $request->validate(['assigned_to' => ['present', 'nullable', 'exists:users,id']]);
 
         $assignee = $data['assigned_to'] ? User::where('role', 'staff')->where('is_active', true)->findOrFail($data['assigned_to']) : null;
         $order->update(['assigned_to' => $assignee?->id]);

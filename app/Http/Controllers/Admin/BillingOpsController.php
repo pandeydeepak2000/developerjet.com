@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\PaymentAttempt;
+use App\Services\Payments\GatewayUnavailableException;
 use App\Services\Payments\PaymentService;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
@@ -56,7 +57,11 @@ class BillingOpsController extends Controller
     public function reconcile(Request $request, PaymentService $payments): RedirectResponse
     {
         abort_unless($request->user()->hasPermission('payments.view') && $request->user()->hasPermission('orders.edit'), 403);
-        $settled = $payments->reconcile();
+        try {
+            $settled = $payments->reconcile();
+        } catch (GatewayUnavailableException $e) {
+            return back()->with('error', $e->getMessage().' The other payments were checked.');
+        }
         Audit::log('payment.reconcile_run', null, ['settled' => $settled]);
 
         return back()->with('success', "Reconciliation finished: {$settled} payment(s) settled. Gateways that are not configured were skipped.");

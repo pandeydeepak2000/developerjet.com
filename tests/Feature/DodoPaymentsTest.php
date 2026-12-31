@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\PaymentAttempt;
 use App\Services\Payments\DodoGateway;
@@ -218,6 +219,7 @@ class DodoPaymentsTest extends TestCase
         $this->signedWebhook($event)->assertOk()->assertSee('ok');
         $this->assertNotSame('pending_payment', $order->fresh()->status);
         $this->assertSame('verified', $attempt->fresh()->status);
+        $this->assertSame(['pay_wh1'], array_column(Invoice::where('order_id', $order->id)->sole()->payment_info['transactions'], 'id'));
 
         // Dodo retries the same message: processed once.
         $this->signedWebhook($event)->assertOk()->assertSee('duplicate');

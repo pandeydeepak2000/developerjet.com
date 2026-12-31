@@ -59,7 +59,7 @@ class WalletService
     {
         return DB::transaction(function () use ($user, $type, $amountMinor, $transactionId, $reason, $staff) {
             $payment = PaymentReference::claim($transactionId, 'manual', $amountMinor, $user, 'wallet_adjustment', null, $staff);
-            $tx = $this->move($user, $type === 'debit' ? 'debit' : 'credit', $amountMinor, 'admin_adjustment', 'adjust:'.$payment->reference, $reason, $staff, ['transaction_id' => $payment->reference]);
+            $tx = $this->move($user, $type === 'debit' ? 'debit' : 'credit', $amountMinor, 'admin_adjustment', "adjustment:{$payment->id}", $reason, $staff, ['transaction_id' => $payment->reference]);
             $payment->update(['used_for_id' => $tx->id]);
 
             return $tx;

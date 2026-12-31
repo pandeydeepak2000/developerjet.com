@@ -66,6 +66,13 @@ class AppServiceProvider extends ServiceProvider
                 ->by($name.'|'.$request->route()?->getName().'|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         }
 
+        // Everything else: "throttle:route-10" is 10 a minute with a counter per route, where "throttle:10,1" would share
+        // one counter per user, so a page that asks for its progress every few seconds blocked a new ticket.
+        foreach ([6, 10, 20, 30, 60, 120, 240] as $perMinute) {
+            RateLimiter::for("route-{$perMinute}", fn (Request $request) => Limit::perMinute($perMinute)
+                ->by($request->route()?->getName().'|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        }
+
         // Public Business Automation form: per IP (burst + hourly) and per submitted email address.
         RateLimiter::for('automation-requests', fn (Request $request) => [
             Limit::perMinutes(10, 5)->by('ba-ip10|'.$request->ip()),

@@ -18,8 +18,9 @@ class SalesChatController extends Controller
         }
 
         $about = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) (is_string($request->query('about')) ? $request->query('about') : ''))));
-        $topup = $request->user() && ctype_digit((string) $request->query('topup'))
-            ? TopupRequest::where('user_id', $request->user()->id)->find((int) $request->query('topup'))
+        $id = $request->query('topup');
+        $topup = $request->user() && is_string($id) && ctype_digit($id)
+            ? TopupRequest::where('user_id', $request->user()->id)->find((int) $id)
             : null;
 
         $message = match (true) {

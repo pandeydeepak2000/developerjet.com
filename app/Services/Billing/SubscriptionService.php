@@ -18,10 +18,12 @@ use App\Support\Audit;
 use App\Support\BillingCycle;
 use App\Support\BillingSettings;
 use App\Support\Money;
+use App\Support\OrderStatus;
 use App\Support\SubscriptionStatus as S;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -77,14 +79,19 @@ class SubscriptionService
     /**
      * Renewal invoice for the period starting at next_due_at. Idempotent three ways: an existing unpaid/paid invoice
      * for the period is returned; the renewal order is keyed by subscription+period; and invoices has a UNIQUE
-     * (subscription_id, period_start) constraint for concurrent runs.
+     * (subscription_id, period_start) constraint for concurrent runs. An invoice that can no longer be paid because its
+     * order was cancelled is opened again with a new order, unless the subscription ends.
      */
     public function ensureRenewalInvoice(Subscription $sub): ?Invoice
     {
         $periodStart = $sub->next_due_at->copy();
 
-        if ($existing = Invoice::where('subscription_id', $sub->id)->where('period_start', $periodStart)->first()) {
+        $existing = Invoice::where('subscription_id', $sub->id)->where('period_start', $periodStart)->first();
+        if ($existing && ! $this->needsNewOrder($existing)) {
             return $existing;
+        }
+        if ($existing && $this->ends($sub)) {
+            throw new InvalidArgumentException("this subscription ends, so renewal invoice {$existing->number} stays cancelled.");
         }
 
         $plan = $sub->plan;
@@ -112,6 +119,10 @@ class SubscriptionService
             'addons' => $addons, 'available' => true, 'line_total_minor' => (int) $price + (int) $addons->sum('price_minor'),
         ]], 'total_minor' => (int) $price + (int) $addons->sum('price_minor'), 'unavailable' => 0];
 
+        if ($existing) {
+            return $this->reopenRenewalInvoice($sub, $existing, $summary);
+        }
+
         try {
             return DB::transaction(function () use ($sub, $summary, $periodStart, $periodEnd) {
                 $order = app(OrderService::class)->placeRenewal($sub->user, $summary, "renewal:{$sub->id}:{$periodStart->timestamp}", $sub->id);
@@ -124,6 +135,36 @@ class SubscriptionService
         } catch (UniqueConstraintViolationException) {
             return Invoice::where('subscription_id', $sub->id)->where('period_start', $periodStart)->first(); // a concurrent run won
         }
+    }
+
+    /** The period's invoice was not paid and its order is cancelled, so nobody can pay it. */
+    public function needsNewOrder(Invoice $invoice): bool
+    {
+        return in_array($invoice->status, ['unpaid', 'cancelled'], true) && $invoice->order?->status === OrderStatus::CANCELLED;
+    }
+
+    private function ends(Subscription $sub): bool
+    {
+        return $sub->cancel_at_period_end || in_array($sub->status, [S::CANCELLED, S::EXPIRED], true);
+    }
+
+    /** One invoice per period: the same row and number get a new order at the agreed price. Safe to repeat. */
+    private function reopenRenewalInvoice(Subscription $sub, Invoice $existing, array $summary): Invoice
+    {
+        return DB::transaction(function () use ($sub, $existing, $summary) {
+            // Order, then invoice: the same lock order as a payment.
+            $old = Order::whereKey($existing->order_id)->lockForUpdate()->first();
+            $invoice = Invoice::whereKey($existing->id)->lockForUpdate()->firstOrFail();
+            if (! $this->needsNewOrder($invoice) || $this->ends($sub->fresh())) {
+                return $invoice; // another run was faster, or the subscription was cancelled meanwhile
+            }
+            $order = app(OrderService::class)->placeRenewal($sub->user, $summary, "renewal:{$sub->id}:{$invoice->period_start->timestamp}:after:{$old->id}", $sub->id);
+            $invoice = $this->invoices->reopenRenewal($invoice, $old, $order);
+            $sub->forceFill(['renewal_order_id' => $order->id])->save();
+            $this->event($sub, 'invoice', null, null, "Renewal invoice {$invoice->number} can be paid again (order {$order->number}).", null, [], $invoice->id, $order->id);
+
+            return $invoice;
+        });
     }
 
     /**

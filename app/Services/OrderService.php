@@ -10,6 +10,7 @@ use App\Models\PaymentAttempt;
 use App\Models\Project;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\Billing\LifecycleService;
 use App\Services\Billing\SubscriptionService;
 use App\Support\Audit;
 use App\Support\BillingCycle;
@@ -310,7 +311,8 @@ class OrderService
                 return $locked;
             }
 
-            if (S::isPaidState($locked->status)) {
+            // paid_at counts too: a paid order whose setup failed is "failed", and must never be fulfilled a second time.
+            if ($locked->paid_at || S::isPaidState($locked->status)) {
                 if ($attempt && $this->isSecondPayment($locked, $attempt)) {
                     $this->event($locked, 'payment', null, null, 'A second payment arrived for this paid order — refund it or add it to the wallet.', null, true);
                     $this->notifier->admin('payment_failure', "order:{$locked->id}:second:{$attempt->id}", 'SECOND payment of '.Money::inr($attempt->amount_minor)." arrived for order {$locked->number}, which is already paid. Refund it or add it to the client's wallet.");
@@ -360,7 +362,7 @@ class OrderService
     private function isSecondPayment(Order $order, PaymentAttempt $attempt): bool
     {
         return $order->payment_method !== $attempt->gateway
-            || $order->attempts()->where('status', 'verified')->where('id', '<', $attempt->id)->exists();
+            || $order->attempts()->where('status', 'verified')->whereKeyNot($attempt->id)->exists();
     }
 
     /**
@@ -482,20 +484,22 @@ class OrderService
 
     public function cancel(Order $order, ?User $actor, string $reason): Order
     {
-        if ($order->paid_at) {
-            throw new OrderException('A paid order cannot be cancelled directly. Request a refund instead.');
-        }
+        return DB::transaction(function () use ($order, $actor, $reason) {
+            if (Order::whereKey($order->id)->lockForUpdate()->firstOrFail()->paid_at) {
+                throw new OrderException('A paid order cannot be cancelled directly. Request a refund instead.');
+            }
 
-        $order = $this->transition($order, S::CANCELLED, $actor, 'Cancelled: '.$reason);
-        $order->update(['cancelled_at' => now(), 'cancel_reason' => $reason]);
-        $this->invoices->voidUnpaid($order);
+            $order = $this->transition($order, S::CANCELLED, $actor, 'Cancelled: '.$reason);
+            $order->update(['cancelled_at' => now(), 'cancel_reason' => $reason]);
+            $this->invoices->voidUnpaid($order);
 
-        if ($order->wallet_applied_minor > 0) {
-            $this->wallets->credit($order->user, $order->wallet_applied_minor, 'refund', "order:{$order->id}:wallet-release", "Wallet funds released from cancelled order {$order->number}");
-            $this->event($order, 'payment', null, null, 'Reserved wallet balance returned.', $actor?->id);
-        }
+            if ($order->wallet_applied_minor > 0) {
+                $this->wallets->credit($order->user, $order->wallet_applied_minor, 'refund', "order:{$order->id}:wallet-release", "Wallet funds released from cancelled order {$order->number}");
+                $this->event($order, 'payment', null, null, 'Reserved wallet balance returned.', $actor?->id);
+            }
 
-        return $order->fresh();
+            return $order->fresh();
+        });
     }
 
     public function requestRefund(Order $order, ?User $actor, string $reason): Order
@@ -506,18 +510,21 @@ class OrderService
     /** Admin confirms the refund. Gateway refunds are executed outside the app until a verified refund API integration exists. */
     public function completeRefund(Order $order, User $actor, bool $toWallet): Order
     {
-        $order = $this->transition($order, S::REFUNDED, $actor, $toWallet ? 'Refunded to wallet.' : 'Refunded at payment gateway (recorded manually).');
+        return DB::transaction(function () use ($order, $actor, $toWallet) {
+            $order = $this->transition($order, S::REFUNDED, $actor, $toWallet ? 'Refunded to wallet.' : 'Refunded at payment gateway (recorded manually).');
 
-        if ($toWallet) {
-            $this->wallets->credit($order->user, $order->total_minor, 'refund', "order:{$order->id}:refund", "Refund for order {$order->number}", $actor);
-        }
+            if ($toWallet) {
+                $this->wallets->credit($order->user, $order->total_minor, 'refund', "order:{$order->id}:refund", "Refund for order {$order->number}", $actor);
+            }
 
-        if ($invoice = $order->invoices()->where('type', 'invoice')->first()) {
-            $this->invoices->creditNoteFor($invoice);
-        }
+            if ($invoice = $order->invoices()->where('type', 'invoice')->first()) {
+                $this->invoices->creditNoteFor($invoice);
+            }
 
-        $order->services()->update(['status' => 'cancelled']);
+            $order->services()->update(['status' => 'cancelled']);
+            app(LifecycleService::class)->endForRefund($order, $actor);
 
-        return $order;
+            return $order;
+        });
     }
 }

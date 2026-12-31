@@ -7,12 +7,20 @@ use App\Models\Order;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentEvent;
 use App\Models\Service;
+use App\Models\Subscription;
+use App\Models\WalletTransaction;
 use App\Services\OrderException;
 use App\Services\OrderService;
 use App\Services\Payments\GatewayManager;
+use App\Services\Payments\GatewayUnavailableException;
+use App\Services\Payments\PaymentService;
+use App\Services\WalletService;
 use App\Support\OrderStatus;
 use App\Support\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\Concerns\BuildsFixtures;
 use Tests\TestCase;
 
@@ -222,14 +230,14 @@ class OrderPaymentTest extends TestCase
         $calls = 0;
         PaymentAttempt::updating(function () use (&$calls) {
             if ($calls++ === 0) {
-                throw new \RuntimeException('simulated failure');
+                throw new RuntimeException('simulated failure');
             }
         });
         $this->withoutExceptionHandling();
         try {
             $this->postWebhook($body, 'evt_retry');
             $this->fail('Expected the simulated failure.');
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
         $this->assertDatabaseCount('payment_events', 0);
         $this->assertSame(OrderStatus::PENDING_PAYMENT, $order->fresh()->status);
@@ -287,6 +295,137 @@ class OrderPaymentTest extends TestCase
         $this->artisan('payments:reconcile')->assertSuccessful();
 
         $this->assertSame(OrderStatus::AWAITING_PROVISIONING, $order->fresh()->status);
+    }
+
+    public function test_reconciliation_settles_a_capture_that_followed_a_failed_try(): void
+    {
+        [, $order, $attempt] = $this->payableOrder();
+        // First card declined; the client tried again in the same Razorpay window and the second webhook was missed.
+        $this->postWebhook($this->webhookBody('payment.failed', $attempt->gateway_order_id, 'pay_F1', $attempt->amount_minor, 'failed'), 'evt_f')->assertOk();
+        $this->razorpayPayments = [['id' => 'pay_R2', 'status' => 'captured', 'amount' => $attempt->amount_minor]];
+        $this->travel(30)->minutes();
+
+        $this->artisan('payments:reconcile')->expectsOutput('Settled 1 payment(s).')->assertSuccessful();
+        $this->artisan('payments:reconcile')->expectsOutput('Settled 0 payment(s).')->assertSuccessful();
+
+        $this->assertSame([OrderStatus::AWAITING_PROVISIONING, 1], [$order->fresh()->status, Service::count()]);
+        $this->assertSame('verified', $attempt->fresh()->status);
+    }
+
+    public function test_reconciliation_asks_about_failed_tries_for_a_week_only(): void
+    {
+        [, , $attempt] = $this->payableOrder();
+        $attempt->forceFill(['status' => 'failed', 'created_at' => now()->subDays(8)])->save();
+        $asked = count(Http::recorded());
+        $this->artisan('payments:reconcile')->assertSuccessful();
+        $this->assertCount($asked, Http::recorded());
+    }
+
+    public function test_one_payment_the_gateway_does_not_know_does_not_stop_the_reconciliation(): void
+    {
+        [, $order, $attempt] = $this->payableOrder();
+        $attempt->forceFill(['created_at' => now()->subHour()])->save();
+        $old = Order::create(['user_id' => $order->user_id, 'number' => 'DJOLD', 'status' => OrderStatus::PENDING_PAYMENT, 'total_minor' => 100])->attempts()
+            ->create(['gateway' => 'razorpay', 'mode' => 'test', 'amount_minor' => 100, 'currency' => 'INR', 'gateway_order_id' => 'order_GONE']);
+        $old->forceFill(['created_at' => now()->subHours(2)])->save();
+        $old->forceFill(['id' => 900])->save();
+        $attempt->forceFill(['id' => 901])->save(); // the unknown one is asked first
+        Http::swap(new Factory);
+        Http::fake(fn ($request) => str_contains($request->url(), 'order_GONE') ? Http::response(['error' => 'unknown id'], 400)
+            : Http::response(['items' => [['id' => 'pay_R3', 'status' => 'captured', 'amount' => $attempt->amount_minor]]]));
+
+        try {
+            app(PaymentService::class)->reconcile();
+            $this->fail('The problem must still be reported.');
+        } catch (GatewayUnavailableException) {
+            $this->assertNotNull($order->fresh()->paid_at);
+        }
+        $this->actingAs($this->staff())->post(route('admin.billing-ops.reconcile'))->assertSessionHas('error');
+    }
+
+    public function test_a_second_payment_after_a_failed_setup_is_flagged_and_never_fulfilled_again(): void
+    {
+        [, $order, $first] = $this->payableOrder();
+        $this->postWebhook($this->webhookBody('payment.failed', $first->gateway_order_id, 'pay_A', $first->amount_minor, 'failed'), 'evt_1')->assertOk();
+        $second = $order->attempts()->create(['gateway' => 'razorpay', 'mode' => 'test', 'amount_minor' => $first->amount_minor, 'currency' => 'INR', 'gateway_order_id' => 'order_TEST2']);
+        $this->postWebhook($this->webhookBody('payment.captured', 'order_TEST2', 'pay_B', $first->amount_minor), 'evt_2')->assertOk();
+        $orders = app(OrderService::class);
+        $orders->accept($order->fresh(), null);
+        $orders->transition($order->fresh(), OrderStatus::PROVISIONING);
+        $orders->transition($order->fresh(), OrderStatus::FAILED, null, 'Provisioning failed');
+        $paidAt = $order->fresh()->paid_at;
+        $this->travel(5)->minutes();
+
+        $this->postWebhook($this->webhookBody('payment.captured', $first->gateway_order_id, 'pay_A2', $first->amount_minor), 'evt_3')->assertOk();
+
+        $this->assertSame([1, 1, OrderStatus::FAILED], [Service::count(), Subscription::count(), $order->fresh()->status]);
+        $this->assertTrue($paidAt->equalTo($order->fresh()->paid_at));
+        $this->assertSame(1, $order->events()->where('message', 'like', 'A second payment arrived%')->count());
+        $this->assertDatabaseHas('notification_logs', ['dedupe_key' => "telegram:payment_failure:order:{$order->id}:second:{$first->id}"]);
+        $this->assertSame('verified', $second->fresh()->status);
+    }
+
+    public function test_cancelling_is_all_or_nothing_and_never_cancels_an_order_paid_meanwhile(): void
+    {
+        [$user, $order] = $this->payableOrder();
+        $wallets = app(WalletService::class);
+        $wallets->credit($user, 50000, 'topup', 'seed');
+        $wallets->debit($user, 50000, 'order', "order:{$order->id}:wallet"); // part payment of an older order
+        $order->update(['wallet_applied_minor' => 50000]);
+        $broken = true;
+        WalletTransaction::creating(function () use (&$broken) {
+            throw_if($broken, new RuntimeException('simulated failure'));
+        });
+        try {
+            app(OrderService::class)->cancel($order, $user, 'changed mind');
+            $this->fail('Expected the simulated failure.');
+        } catch (RuntimeException) {
+        }
+        $this->assertSame([OrderStatus::PENDING_PAYMENT, 'unpaid', 0], [$order->fresh()->status, Invoice::value('status'), $user->fresh()->wallet->balance_minor]);
+        $broken = false;
+        app(OrderService::class)->cancel($order, $user, 'changed mind');
+        $this->assertSame([OrderStatus::CANCELLED, 'cancelled', 50000], [$order->fresh()->status, Invoice::value('status'), $user->fresh()->wallet->balance_minor]);
+
+        // The page was opened before the payment, and the setup has failed since.
+        $user2 = $this->customer();
+        $stale = $this->placeOrder($user2);
+        $wallets->credit($user2, 500000, 'topup', 'seed2');
+        $orders = app(OrderService::class);
+        $orders->payFromWallet($stale);
+        $orders->accept($stale->fresh(), null);
+        $orders->transition($stale->fresh(), OrderStatus::PROVISIONING);
+        $orders->transition($stale->fresh(), OrderStatus::FAILED);
+        try {
+            $orders->cancel($stale, $user2, 'late click');
+            $this->fail('A paid order was cancelled.');
+        } catch (OrderException) {
+            $this->assertSame(OrderStatus::FAILED, $stale->fresh()->status);
+        }
+    }
+
+    public function test_a_refund_is_all_or_nothing(): void
+    {
+        $this->approve('hermes-cli-launch', 2000);
+        $user = $this->customer();
+        app(WalletService::class)->credit($user, 200000, 'topup', 'seed');
+        $order = $this->placeOrder($user, 'hermes-cli-launch', 'tok-w', ['payment_method' => 'wallet']);
+        $admin = $this->staff();
+        $orders = app(OrderService::class);
+        $orders->requestRefund($order, $admin, 'test');
+        $broken = true;
+        Invoice::creating(function () use (&$broken) {
+            throw_if($broken, new RuntimeException('simulated failure'));
+        });
+        try {
+            $orders->completeRefund($order->fresh(), $admin, true);
+            $this->fail('Expected the simulated failure.');
+        } catch (RuntimeException) {
+        }
+        $this->assertSame([OrderStatus::REFUND_PENDING, 0], [$order->fresh()->status, $user->wallet->fresh()->balance_minor]);
+
+        $broken = false;
+        $orders->completeRefund($order->fresh(), $admin, true);
+        $this->assertSame([OrderStatus::REFUNDED, 200000, 1], [$order->fresh()->status, $user->wallet->fresh()->balance_minor, Invoice::where('type', 'credit_note')->count()]);
     }
 
     public function test_gateways_are_razorpay_and_dodo_ptsure_was_removed(): void

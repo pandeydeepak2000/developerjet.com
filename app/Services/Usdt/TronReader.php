@@ -13,6 +13,8 @@ class TronReader implements ChainReader
 {
     private const PAGES = 5;
 
+    private const MAX_UNREAD = 5;
+
     private bool $asked = false;
 
     /** Confirmed transfers can show up a little late, so the last ten minutes are always read again. */
@@ -49,6 +51,7 @@ class TronReader implements ChainReader
         }
 
         $transfers = [];
+        $unread = []; // one transfer without events must not hold up the payments of other clients
         foreach ($seen as $hash => $times) {
             if ($known((string) $hash, count($times))) {
                 continue;
@@ -56,12 +59,15 @@ class TronReader implements ChainReader
             try {
                 array_push($transfers, ...$this->events((string) $hash, $address, $contract));
             } catch (ChainUnavailable $e) {
-                if (! $transfers) {
-                    throw $e;
+                $unread[] = $times[0];
+                if (count($unread) >= self::MAX_UNREAD) {
+                    break; // the service itself is down
                 }
-
-                return ['transfers' => $transfers, 'cursor' => (string) $times[0], 'until' => intdiv($times[0], 1000)];
             }
+        }
+        if ($unread) {
+            // Read again from the first unread one next time; what was found now is stored and skipped then.
+            return $transfers ? ['transfers' => $transfers, 'cursor' => (string) min($unread), 'until' => intdiv(min($unread), 1000)] : throw $e;
         }
 
         $until = $finished ? max(intdiv($from, 1000), $startedAt - self::OVERLAP) : intdiv($last, 1000);
@@ -74,7 +80,18 @@ class TronReader implements ChainReader
     {
         $out = [];
         $ours = UsdtAddress::tronHex($address);
-        foreach ($this->get("/v1/transactions/{$hash}/events", ['only_confirmed' => 'true'])['data'] as $event) {
+        $events = [];
+        $fingerprint = null;
+        for ($page = 0; $page < self::PAGES; $page++) { // a transaction with many events can come in pages, like the list
+            $body = $this->get("/v1/transactions/{$hash}/events", ['only_confirmed' => 'true'] + ($fingerprint ? ['fingerprint' => $fingerprint] : []));
+            array_push($events, ...array_values($body['data']));
+            $next = $body['meta']['fingerprint'] ?? null;
+            if (! $next || $next === $fingerprint || ! $body['data']) {
+                break;
+            }
+            $fingerprint = $next;
+        }
+        foreach ($events as $event) {
             $result = $event['result'] ?? [];
             $to = strtolower((string) ($result['to'] ?? $result['1'] ?? ''));
             $value = (string) ($result['value'] ?? $result['2'] ?? '');
@@ -83,13 +100,13 @@ class TronReader implements ChainReader
                 || ($to !== '0x'.$ours && $to !== '41'.$ours && ($result['to'] ?? '') !== $address)) {
                 continue;
             }
-            $out[] = ['hash' => $hash, 'index' => (int) $event['event_index'], 'from' => $result['from'] ?? $result['0'] ?? null, 'units' => ltrim($value, '0') ?: '0', 'time' => intdiv((int) $event['block_timestamp'], 1000)];
+            $out[(int) $event['event_index']] = ['hash' => $hash, 'index' => (int) $event['event_index'], 'from' => $result['from'] ?? $result['0'] ?? null, 'units' => ltrim($value, '0') ?: '0', 'time' => intdiv((int) $event['block_timestamp'], 1000)];
         }
         if (! $out) {
             throw new ChainUnavailable('TronGrid has no events yet for a listed transfer.');
         }
 
-        return $out;
+        return array_values($out);
     }
 
     public function ping(string $address): string

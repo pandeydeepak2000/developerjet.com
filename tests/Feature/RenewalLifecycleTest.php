@@ -170,6 +170,89 @@ class RenewalLifecycleTest extends TestCase
         $this->assertSame('withdrawn', $req->fresh()->status);
     }
 
+    public function test_after_a_withdrawn_cancellation_the_same_renewal_invoice_can_be_paid(): void
+    {
+        [$user, $sub] = $this->subscribed();
+        Carbon::setTestNow($sub->next_due_at->copy()->subDays(7));
+        app(RenewalService::class)->run();
+        $invoice = Invoice::where('subscription_id', $sub->id)->sole();
+        $this->actingAs($user, 'web')->post(route('dashboard.subscriptions.cancel', $sub), ['type' => 'end_of_period', 'confirm' => 1]);
+        $req = CancellationRequest::sole();
+        app(LifecycleService::class)->approve($req, $this->staff());
+
+        // While the subscription really ends, nothing brings the invoice back.
+        app(RenewalService::class)->run();
+        $this->actingAs($this->staff())->post(route('admin.billing.action', $sub), ['action' => 'invoice'])->assertSessionHas('error');
+        $this->assertSame(['cancelled', S::RENEWAL_DUE], [$invoice->fresh()->status, $sub->fresh()->status]);
+
+        $this->actingAs($user, 'web')->post(route('dashboard.subscriptions.cancel.withdraw', [$sub, $req]))->assertSessionHas('success');
+        $this->travel(1)->days();
+        app(RenewalService::class)->run();
+        app(RenewalService::class)->run();
+
+        $open = Invoice::where('subscription_id', $sub->id)->sole();
+        $this->assertSame([$invoice->id, $invoice->number, 'unpaid'], [$open->id, $open->number, $open->status]);
+        $this->assertSame(1, Order::where('snapshot->renewal_subscription_id', $sub->id)->where('status', 'pending_payment')->count());
+        app(OrderService::class)->payFromWallet($open->order);
+        $this->assertSame(['paid', S::ACTIVE], [$open->fresh()->status, $sub->fresh()->status]);
+        $this->assertTrue($sub->fresh()->period_end->equalTo($invoice->period_end));
+    }
+
+    public function test_an_ended_subscription_never_gets_its_renewal_invoice_back(): void
+    {
+        Setting::set('billing.cancellation_requires_approval', '0');
+        Setting::set('billing.cancellation_allow_immediate', '1');
+        [$user, $sub] = $this->subscribed();
+        Carbon::setTestNow($sub->next_due_at->copy()->subDays(7));
+        app(RenewalService::class)->run();
+        $this->actingAs($user, 'web')->post(route('dashboard.subscriptions.cancel', $sub), ['type' => 'immediate', 'confirm' => 1])->assertSessionHas('success');
+        app(RenewalService::class)->run();
+        $this->actingAs($this->staff())->post(route('admin.billing.action', $sub), ['action' => 'invoice'])->assertSessionHas('error');
+        $this->assertSame(['cancelled'], Invoice::where('subscription_id', $sub->id)->pluck('status')->all());
+        $this->assertSame(0, Order::where('status', 'pending_payment')->count());
+    }
+
+    // ---------------------------------------------------------------- refunds
+
+    private function refund(Order $order): void
+    {
+        $this->actingAs($this->staff());
+        $this->post(route('admin.orders.refund-request', $order), ['reason' => 'x'])->assertSessionHas('success');
+        $this->post(route('admin.orders.refund-complete', $order), ['destination' => 'wallet'])->assertSessionHas('success');
+    }
+
+    public function test_refunding_an_order_ends_its_subscription_and_open_renewal(): void
+    {
+        [, $sub] = $this->subscribed();
+        Carbon::setTestNow($sub->next_due_at->copy()->subDays(5));
+        app(RenewalService::class)->run();
+        $renewal = Invoice::where('subscription_id', $sub->id)->sole();
+
+        $this->refund(Order::findOrFail($sub->order_id));
+
+        $this->assertSame([S::CANCELLED, 'cancelled', 'cancelled', 'cancelled'], [$sub->fresh()->status, $sub->service->fresh()->status, $renewal->fresh()->status, $renewal->order->fresh()->status]);
+        $this->assertTrue(BillingAction::where('subscription_id', $sub->id)->where('type', 'retention_review')->where('status', 'open')->exists());
+        Carbon::setTestNow($sub->next_due_at->copy()->addDays(10));
+        app(RenewalService::class)->run();
+        $this->assertSame(0, Invoice::where('subscription_id', $sub->id)->where('status', 'unpaid')->count());
+    }
+
+    /** Whether a refunded renewal also takes the paid time back is the owner's decision: nothing is guessed. */
+    public function test_refunding_a_renewal_order_leaves_the_subscription_as_it_is(): void
+    {
+        [, $sub] = $this->subscribed();
+        Carbon::setTestNow($sub->next_due_at->copy()->subDays(5));
+        app(RenewalService::class)->run();
+        $renewal = Invoice::where('subscription_id', $sub->id)->sole()->order;
+        app(OrderService::class)->payFromWallet($renewal);
+        $paidThrough = $sub->fresh()->period_end;
+
+        $this->refund($renewal);
+
+        $this->assertSame(['refunded', S::ACTIVE, 'active'], [$renewal->fresh()->status, $sub->fresh()->status, $sub->service->fresh()->status]);
+        $this->assertTrue($paidThrough->equalTo($sub->fresh()->period_end));
+    }
+
     public function test_settings_control_approval_immediate_cancellation_and_rejection_needs_a_note(): void
     {
         [$user, $sub] = $this->subscribed();

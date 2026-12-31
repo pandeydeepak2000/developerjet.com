@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\BillingOpsController;
 use App\Models\Department;
 use App\Services\TicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Tests\Concerns\BuildsFixtures;
@@ -69,6 +70,32 @@ class AdminCompletenessTest extends TestCase
                 $this->get('/admin/r/'.$key.'/'.$row->getKey().'/edit')->assertOk();
             }
         }
+    }
+
+    public function test_malformed_query_values_and_a_missing_assignee_never_end_in_an_error_page(): void
+    {
+        $this->approve('hermes-cli-launch');
+        $order = $this->placeOrder($this->customer());
+        $bad = [];
+        $check = function (string $url) use (&$bad) {
+            foreach (['q', 'status', 'tab', 'type', 'search', 'plan', 'category', 'kind', 'service', 'gateway', 'log_status', 'tx_q', 'per_page', 'email', 'utm_source'] as $key) {
+                if (($code = $this->get("{$url}?{$key}[]=x&{$key}[a][b]=y")->status()) >= 500) {
+                    $bad[] = "{$url}?{$key}[] {$code}";
+                }
+            }
+        };
+        array_map($check, ["/dashboard/orders/{$order->id}", '/plans', '/docs', '/n8n-hosting', '/business-automation', '/reset-password/abc', '/dashboard/orders', '/dashboard/services', '/dashboard/tickets', '/dashboard/invoices', '/dashboard/wallet', '/dashboard/tickets/new']);
+
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->actingAs($this->staff());
+        array_map($check, array_map(fn ($p) => "/admin/{$p}", ['orders', 'tickets', 'users', 'leads', 'wallet', 'wallet/customers', 'billing', 'billing-ops', 'plans', 'projects', 'usdt', 'ai-connectors', 'infrastructure', 'seo', 'staff', 'exports', 'settings', 'r/servers']));
+        $this->assertSame([], $bad);
+
+        $order->update(['assigned_to' => auth()->id()]);
+        $this->post(route('admin.orders.assign', $order))->assertSessionHasErrors('assigned_to');
+        $this->assertNotNull($order->fresh()->assigned_to);
+        $this->post(route('admin.orders.assign', $order), ['assigned_to' => ''])->assertSessionHas('success');
+        $this->assertNull($order->fresh()->assigned_to);
     }
 
     public function test_limited_roles_get_403_not_500_on_every_admin_page(): void

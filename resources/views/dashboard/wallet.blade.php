@@ -15,7 +15,7 @@
         <p class="muted">Enter an amount, then message our Sales team on WhatsApp to pay by UPI or bank transfer. We add the money to your wallet as soon as it arrives and send you a wallet invoice.</p>
         <form method="POST" action="{{ route('dashboard.wallet.topup') }}" class="form-grid" data-loading-form>
             @csrf
-            <label>Amount (₹)<input type="number" name="amount" min="1" max="1000000" step="0.01" required value="{{ old('amount', ctype_digit((string) request('amount')) && (int) request('amount') <= 1000000 ? (int) request('amount') : '') }}"></label>
+            <label>Amount (₹)<input type="number" name="amount" min="1" max="1000000" step="0.01" required value="{{ old('amount', is_string(request('amount')) && ctype_digit(request('amount')) && (int) request('amount') <= 1000000 ? (int) request('amount') : '') }}"></label>
             <div class="span-2"><button class="button-primary" type="submit">Continue</button></div>
         </form>
         @include('partials.usdt-buttons')

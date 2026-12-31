@@ -191,18 +191,36 @@ class LifecycleService
         Audit::log('billing.cancellation.withdrawn', $request->subscription, ['request' => $request->id], $customer->id);
     }
 
-    /** Unpaid renewal invoices for periods at/after $from are voided (and their unpaid renewal orders cancelled). */
-    private function voidFutureRenewalInvoices(Subscription $sub, Carbon $from, ?User $actor): void
+    /**
+     * The order that started a service was refunded: its subscription ends too, so nothing is billed again. A refunded
+     * renewal order started no subscription, so it changes nothing here.
+     */
+    public function endForRefund(Order $order, User $actor): void
     {
-        $invoices = Invoice::where('subscription_id', $sub->id)->where('status', 'unpaid')->where('period_start', '>=', $from->copy()->subSecond())->get();
+        foreach (Subscription::where('order_id', $order->id)->whereNotIn('status', [S::CANCELLED, S::EXPIRED])->get() as $sub) {
+            $this->voidFutureRenewalInvoices($sub, null, $actor);
+            $sub = Subscription::whereKey($sub->id)->lockForUpdate()->firstOrFail();
+            $this->subs->cancel($sub, $actor, 'order '.$order->number.' was refunded');
+            DB::afterCommit(fn () => $this->retentionTask($sub, 'Order '.$order->number.' was refunded.'));
+        }
+    }
+
+    /** Unpaid renewal invoices for periods at/after $from (null = all) are voided and their unpaid renewal orders cancelled. */
+    private function voidFutureRenewalInvoices(Subscription $sub, ?Carbon $from, ?User $actor): void
+    {
+        $invoices = Invoice::where('subscription_id', $sub->id)->where('status', 'unpaid')
+            ->when($from, fn ($q) => $q->where('period_start', '>=', $from->copy()->subSecond()))->get();
         foreach ($invoices as $invoice) {
-            $invoice->update(['status' => 'cancelled']);
+            // Order before invoice, as in a payment; an invoice that is paid in the meantime is left alone.
             if ($invoice->order_id && ($order = Order::find($invoice->order_id)) && ! $order->paid_at) {
                 try {
                     app(OrderService::class)->cancel($order, $actor, 'Subscription cancellation');
                 } catch (OrderException|InvalidArgumentException) {
                     // An order that cannot move to cancelled stays as is; the voided invoice is what customers see.
                 }
+            }
+            if (! Invoice::whereKey($invoice->id)->where('status', 'unpaid')->update(['status' => 'cancelled'])) {
+                continue;
             }
             $this->subs->event($sub, 'invoice', null, null, "Renewal invoice {$invoice->number} voided because the subscription is cancelled.", $actor, [], $invoice->id);
         }

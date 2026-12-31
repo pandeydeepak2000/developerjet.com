@@ -184,14 +184,47 @@ class InvoiceService
     /** The client saved new billing details: their unpaid proformas follow. Paid invoices never change. */
     public function refreshUnpaid(User $user): void
     {
-        Invoice::where('user_id', $user->id)->where('type', 'invoice')->where('status', 'unpaid')->whereNotNull('order_id')->with('order')->get()
-            ->each(fn (Invoice $invoice) => $invoice->order && ! $invoice->order->paid_at ? $invoice->update($this->documentFields($invoice->order, false)) : null);
+        $unpaid = Invoice::where('user_id', $user->id)->where('type', 'invoice')->where('status', 'unpaid')->whereNotNull('order_id')->pluck('order_id', 'id');
+        foreach ($unpaid as $id => $orderId) {
+            // Same lock order as a payment (order, then invoice), so an invoice paid at this moment is left alone.
+            DB::transaction(function () use ($id, $orderId) {
+                $order = Order::whereKey($orderId)->lockForUpdate()->first();
+                $invoice = Invoice::whereKey($id)->lockForUpdate()->first();
+                if ($order && ! $order->paid_at && $invoice?->isUnpaid()) {
+                    $invoice->update($this->documentFields($order, false));
+                }
+            });
+        }
     }
 
-    /** The order was cancelled before payment: its proforma is void. */
+    /**
+     * The renewal order of an unpaid period was cancelled, but the subscription goes on: the period keeps its one invoice
+     * and number, now for the new order. Text that staff wrote for a line stays with the line of the same name.
+     */
+    public function reopenRenewal(Invoice $invoice, ?Order $old, Order $new): Invoice
+    {
+        if ($old) {
+            $this->linkOldLines($invoice, $old);
+        }
+        $lines = $new->items()->orderBy('id')->get();
+        $names = OrderItem::whereKey($invoice->items()->whereNotNull('order_item_id')->pluck('order_item_id'))->pluck('name', 'id');
+        foreach ($invoice->items()->orderBy('id')->get() as $item) {
+            $match = $lines->search(fn (OrderItem $line) => $line->name === ($names[$item->order_item_id] ?? null));
+            $match === false ? $item->delete() : $item->update(['order_item_id' => $lines->pull($match)->id]);
+        }
+        $invoice->update($this->documentFields($new, false) + ['order_id' => $new->id, 'status' => 'unpaid']);
+        $this->syncItems($invoice, $new, $invoice->period_start);
+
+        return $invoice->fresh();
+    }
+
+    /**
+     * The order was cancelled before payment: its proforma is void. A renewal stays due, or cancelling its order would
+     * stop the overdue process and keep the service running for free (LifecycleService voids it with the subscription).
+     */
     public function voidUnpaid(Order $order): void
     {
-        Invoice::where('order_id', $order->id)->where('type', 'invoice')->where('status', 'unpaid')->update(['status' => 'cancelled']);
+        Invoice::where('order_id', $order->id)->where('type', 'invoice')->where('status', 'unpaid')->whereNull('subscription_id')->update(['status' => 'cancelled']);
     }
 
     /**
@@ -211,6 +244,9 @@ class InvoiceService
                 throw new OrderException('Only unpaid and paid invoices can be edited.');
             }
             $changes = [];
+            if ($unpaid && $order) {
+                $this->linkOldLines($locked, $order);
+            }
 
             foreach ($locked->items as $item) {
                 $input = $data['items'][$item->id] ?? [];
@@ -247,6 +283,16 @@ class InvoiceService
 
             return $locked->fresh('items');
         });
+    }
+
+    /** Invoices made before 2026-12-30 have one line per order line, but do not say which: an edit must reach the order. */
+    private function linkOldLines(Invoice $invoice, Order $order): void
+    {
+        $items = $invoice->items()->orderBy('id')->get();
+        $lines = $order->items()->orderBy('id')->pluck('id');
+        if ($items->whereNotNull('order_item_id')->isEmpty() && $items->count() === $lines->count()) {
+            $items->each(fn (InvoiceItem $item, int $i) => $item->update(['order_item_id' => $lines[$i]]));
+        }
     }
 
     private function changeAmount(Invoice $invoice, InvoiceItem $item, ?Order $order, int $amountMinor): void
@@ -366,9 +412,11 @@ class InvoiceService
             return [['date' => $order->paid_at->toIso8601String(), 'gateway' => 'Wallet', 'id' => $tx?->displayId() ?? $order->number, 'amount_minor' => (int) $order->total_minor]];
         }
 
-        return $order->attempts()->where('status', 'verified')->orderBy('id')->get()->map(fn ($a) => [
-            'date' => $order->paid_at->toIso8601String(), 'gateway' => InvoiceDocument::gatewayLabel($a->gateway), 'id' => $a->gateway_payment_id, 'amount_minor' => (int) $a->amount_minor,
-        ])->all();
+        // Only the payment that paid the order: one held for review (another amount) is not part of this invoice.
+        return $order->attempts()->where('status', 'verified')->where('gateway', $order->payment_method)->where('amount_minor', $order->payableMinor())
+            ->latest('id')->limit(1)->get()->map(fn ($a) => [
+                'date' => $order->paid_at->toIso8601String(), 'gateway' => InvoiceDocument::gatewayLabel($a->gateway), 'id' => $a->gateway_payment_id, 'amount_minor' => (int) $a->amount_minor,
+            ])->all();
     }
 
     // ------------------------------------------------------------------ numbers

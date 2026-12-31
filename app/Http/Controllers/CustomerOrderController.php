@@ -61,9 +61,19 @@ class CustomerOrderController extends Controller
             return redirect()->route('dashboard.orders.show', $order)->with('error', $e->getMessage());
         }
 
-        Analytics::purchase($order->refresh());
+        return $this->received($order);
+    }
 
-        return redirect()->route('dashboard.orders.show', $order)->with('success', 'Payment verified. Thank you!');
+    /** The payment is genuine, but it pays the order only when the order was still open for exactly this amount. */
+    private function received(Order $order): RedirectResponse
+    {
+        $back = redirect()->route('dashboard.orders.show', $order);
+        if (! $order->refresh()->paid_at) {
+            return $back->with('status', 'We received your payment, but it does not match this order any more. Our team is checking it. Please do not pay again.');
+        }
+        Analytics::purchase($order);
+
+        return $back->with('success', 'Payment verified. Thank you!');
     }
 
     /** Back from a hosted payment page. Only the provider's API (or a signed webhook) can mark the order paid. */
@@ -79,11 +89,10 @@ class CustomerOrderController extends Controller
         }
 
         if ($result === 'paid') {
-            Analytics::purchase($order->refresh());
+            return $this->received($order);
         }
 
         return redirect()->route('dashboard.orders.show', $order)->with(...match ($result) {
-            'paid' => ['success', 'Payment verified. Thank you!'],
             'failed' => ['error', 'The payment did not go through. No order was charged — you can try again or pay another way.'],
             default => ['status', 'We are confirming your payment with the payment provider. This page will show it as paid within a few minutes — no need to pay again.'],
         });

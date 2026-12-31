@@ -10,6 +10,7 @@ use App\Services\InvoiceService;
 use App\Services\OrderException;
 use App\Services\OrderService;
 use App\Services\Payments\PaymentService;
+use App\Services\WalletService;
 use App\Support\GstSplit;
 use App\Support\InvoiceDocument;
 use App\Support\Setting;
@@ -193,6 +194,97 @@ class InvoiceRulesTest extends TestCase
         $this->assertTrue($order->events()->where('message', 'like', '%held for review%')->exists());
     }
 
+    public function test_a_held_payment_is_not_called_paid_and_is_not_printed_on_the_invoice(): void
+    {
+        $this->configureRazorpay();
+        $order = $this->placeOrder($this->customer());
+        $this->get(route('dashboard.orders.show', ['order' => $order, 'gateway' => 'razorpay']))->assertOk();
+        $attempt = $order->attempts()->firstOrFail();
+        $invoice = $this->invoiceOf($order);
+        app(InvoiceService::class)->edit($invoice, ['items' => [$invoice->items()->value('id') => ['amount_minor' => 200000]]], $this->staff());
+        session()->forget('analytics_events');
+
+        $this->post(route('dashboard.orders.verify', [$order, 'razorpay']), $this->signedCheckout($attempt->gateway_order_id, 'pay_OLD'))
+            ->assertSessionMissing('success')->assertSessionHas('status');
+        $this->assertSame('pending_payment', $order->fresh()->status);
+        $this->assertNotContains('purchase', array_column(session('analytics_events', []), 'event'));
+
+        $doc = InvoiceDocument::make($this->pay($order, 'UTR-2001'));
+        $this->assertSame(['UTR-2001'], array_column($doc->transactions, 'id'));
+    }
+
+    public function test_every_way_to_pay_prints_its_transaction(): void
+    {
+        $this->configureRazorpay();
+        $ids = fn (Invoice $invoice) => array_map(fn ($t) => [$t['gateway'], $t['id'], $t['amount']], InvoiceDocument::make($invoice)->transactions);
+
+        $manual = $this->placeOrder($this->customer(), 'hermes-cli-launch', 'a');
+        $this->assertSame([['UPI', 'UTR-3001', '₹1180.00 INR']], $ids($this->pay($manual, 'UTR-3001')));
+
+        // An order from before 2026-12-30: part from the wallet, the rest online.
+        $client = $this->customer();
+        $part = $this->placeOrder($client, 'hermes-cli-launch', 'b');
+        app(WalletService::class)->credit($client, 50000, 'topup', 'seed');
+        app(WalletService::class)->debit($client, 50000, 'order', "order:{$part->id}:wallet");
+        $part->update(['wallet_applied_minor' => 50000]);
+        $this->get(route('dashboard.orders.show', ['order' => $part, 'gateway' => 'razorpay']))->assertOk();
+        $this->postWebhook($this->webhookBody('payment.captured', 'order_TEST1', 'pay_PART', 68000))->assertOk();
+        $this->assertSame([['Razorpay', 'pay_PART', '₹680.00 INR']], $ids($this->invoiceOf($part)));
+
+        $wallet = $this->placeOrder($client, 'hermes-cli-launch', 'c');
+        app(WalletService::class)->credit($client, 500000, 'topup', 'seed2');
+        app(OrderService::class)->payFromWallet($wallet);
+        $this->assertSame([['Wallet', '₹1000.00 INR']], array_map(fn ($t) => [$t[0], $t[2]], $ids($this->invoiceOf($wallet))));
+
+        foreach (Invoice::where('status', 'paid')->get() as $invoice) {
+            $this->assertCount(1, $invoice->payment_info['transactions'], $invoice->number);
+        }
+    }
+
+    public function test_new_billing_details_never_touch_an_invoice_paid_at_that_moment(): void
+    {
+        $client = $this->customer();
+        $a = $this->placeOrder($client, 'hermes-cli-launch', 'a');
+        $b = $this->placeOrder($client, 'hermes-cli-launch', 'b');
+        $client->forceFill(['billing_company' => 'Client Works', 'billing_state' => 'Maharashtra', 'gstin' => '27AAAAA0000A1Z5'])->save();
+        $before = null;
+        Invoice::updated(function (Invoice $invoice) use ($a, $b, &$before) {
+            if ($before === null && $invoice->order_id === $a->id) { // order b is paid while the first invoice is refreshed
+                $before = [];
+                app(WalletService::class)->credit($b->user, 500000, 'topup', 'seed');
+                app(OrderService::class)->payFromWallet($b);
+                $before = $this->invoiceOf($b)->only(['tax_type', 'tax_minor', 'billing_snapshot', 'total_minor']);
+            }
+        });
+        app(InvoiceService::class)->refreshUnpaid($client->fresh());
+        $this->assertSame('gst', $this->invoiceOf($a)->tax_type);
+        $this->assertSame('normal', $before['tax_type']);
+        $this->assertSame($before, $this->invoiceOf($b)->only(['tax_type', 'tax_minor', 'billing_snapshot', 'total_minor']));
+    }
+
+    public function test_coming_back_to_a_cancelled_order_is_not_reported_as_a_purchase(): void
+    {
+        $order = $this->placeOrder($this->customer());
+        app(OrderService::class)->cancel($order, null, 'test');
+        session()->forget('analytics_events');
+        $this->get(route('dashboard.orders.return', [$order, 'dodo']))->assertRedirect()->assertSessionMissing('success');
+        $this->assertNotContains('purchase', array_column(session('analytics_events', []), 'event'));
+    }
+
+    public function test_an_old_invoice_without_line_links_is_paid_with_the_edited_amount(): void
+    {
+        $order = $this->placeOrder($this->customer());
+        $invoice = $this->invoiceOf($order);
+        $invoice->update(['number' => 'INV00008', 'tax_type' => null]);
+        $invoice->items()->update(['order_item_id' => null]); // as before 2026-12-30
+        app(InvoiceService::class)->edit($invoice, ['items' => [$invoice->items()->value('id') => ['amount_minor' => 50000]]], $this->staff());
+
+        $paid = $this->pay($order, 'UTR-2002');
+        $this->assertSame([50000, 59000], [$paid->subtotal_minor, $paid->total_minor]);
+        $this->assertSame([50000, 59000], [$paid->items()->first()->netMinor(), (int) $paid->items()->sum('total_minor')]);
+        $this->assertSame(59000, (int) $order->items()->sum('total_minor'));
+    }
+
     public function test_paid_invoice_accepts_text_and_notes_only_and_gst_invoice_prints_no_note(): void
     {
         $order = $this->placeOrder($this->gstClient());
@@ -238,6 +330,8 @@ class InvoiceRulesTest extends TestCase
         $this->assertSame(101, GstSplit::for(101, ['billing_state' => 'Jammu & Kashmir'], $seller)['igst']);
         $this->assertSame('01', GstSplit::for(101, ['billing_state' => 'Jammu and Kashmir'], $seller)['state']);
         $this->assertSame(101, GstSplit::for(101, ['billing_country' => 'AE'], $seller)['igst']);
+        $this->assertSame(['igst' => 101, 'state' => '26'], array_intersect_key(GstSplit::for(101, ['gstin' => '26AAAAA0000A1Z5'], $seller), ['igst' => 0, 'state' => 0]));
+        $this->assertSame('26', GstSplit::for(101, ['billing_state' => 'Dadra and Nagar Haveli and Daman and Diu'], $seller)['state']);
         $this->assertSame(0, GstSplit::for(101, [], $seller)['igst']);
         $this->assertNull(GstSplit::for(0, [], $seller));
     }

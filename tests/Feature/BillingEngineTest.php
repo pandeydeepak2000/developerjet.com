@@ -6,15 +6,18 @@ use App\Jobs\SendRenewalReminder;
 use App\Mail\TemplatedMail;
 use App\Models\BillingAction;
 use App\Models\Invoice;
+use App\Models\InvoiceSequence;
 use App\Models\NotificationLog;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\Service;
 use App\Models\Subscription;
+use App\Models\SubscriptionAddon;
 use App\Models\SubscriptionReminder;
 use App\Models\User;
 use App\Services\Billing\ServiceSuspender;
 use App\Services\Billing\SubscriptionService;
+use App\Services\InvoiceService;
 use App\Services\OrderService;
 use App\Services\RenewalService;
 use App\Services\WalletService;
@@ -288,6 +291,67 @@ class BillingEngineTest extends TestCase
         $this->assertSame(0, BillingAction::count(), 'auto-suspension is OFF by default');
         $this->assertNotSame('suspended', $service->fresh()->status);
         $this->assertTrue(NotificationLog::where('event', 'invoice_due')->exists());
+    }
+
+    public function test_cancelling_the_unpaid_renewal_order_does_not_stop_the_overdue_process(): void
+    {
+        [$user, , $sub] = $this->subscribed();
+        $due = now()->addDays(2);
+        $sub->update(['next_due_at' => $due]);
+        app(RenewalService::class)->run();
+        $this->actingAs($user)->delete(route('dashboard.orders.cancel', $sub->fresh()->renewal_order_id))->assertSessionHas('success');
+
+        app(RenewalService::class)->run($due->copy()->addDays(3)->addHour());
+        $this->assertSame(S::OVERDUE, $sub->fresh()->status, 'An unpaid service never stays active for free.');
+    }
+
+    public function test_a_cancelled_renewal_order_is_replaced_on_the_same_invoice_at_the_agreed_price(): void
+    {
+        [$user, , $sub] = $this->subscribed();
+        $due = now()->addDays(5);
+        $sub->update(['next_due_at' => $due]);
+        SubscriptionAddon::create(['subscription_id' => $sub->id, 'slug' => 'extra-a', 'name' => 'Extra A', 'price_minor' => 10000, 'status' => 'active', 'starts_at' => $due]);
+        $last = SubscriptionAddon::create(['subscription_id' => $sub->id, 'slug' => 'extra-b', 'name' => 'Extra B', 'price_minor' => 20000, 'status' => 'active', 'starts_at' => $due]);
+        app(RenewalService::class)->run();
+        $invoice = Invoice::where('subscription_id', $sub->id)->sole();
+        [$planLine, $a, $b] = $invoice->items()->orderBy('id')->get()->all();
+        app(InvoiceService::class)->edit($invoice, ['items' => [$planLine->id => ['description' => 'Your server'], $b->id => ['description' => 'Text for B']]], $this->staff());
+        $numbers = InvoiceSequence::where('prefix', 'P-')->value('last_number');
+        Plan::where('slug', 'hermes-cli-launch')->first()->prices()->update(['amount_minor' => 777700]);
+
+        for ($i = 0; $i < 2; $i++) { // the client may press "Cancel order" again
+            $old = $invoice->fresh()->order;
+            $this->actingAs($user)->delete(route('dashboard.orders.cancel', $old))->assertSessionHas('success');
+            SubscriptionAddon::where('slug', 'extra-a')->update(['status' => 'cancelled']);
+            app(RenewalService::class)->run();
+            app(RenewalService::class)->run();
+            $this->assertNotSame($old->id, $invoice->fresh()->order_id);
+        }
+
+        $fresh = Invoice::where('subscription_id', $sub->id)->sole();
+        $this->assertSame([$invoice->id, $invoice->number, 'unpaid', 120000], [$fresh->id, $fresh->number, $fresh->status, $fresh->subtotal_minor]);
+        $this->assertSame(['Your server', 'Text for B'], $fresh->items()->orderBy('id')->pluck('description')->all());
+        $this->assertSame($fresh->order->items()->orderBy('id')->pluck('id')->all(), $fresh->items()->orderBy('id')->pluck('order_item_id')->all());
+        $this->assertSame((int) $fresh->total_minor, (int) $fresh->order->total_minor);
+        $this->assertEquals($numbers, InvoiceSequence::where('prefix', 'P-')->value('last_number'), 'No number is used up.');
+        $this->assertSame($fresh->order_id, $sub->fresh()->renewal_order_id);
+        $this->assertSame(1, Order::where('snapshot->renewal_subscription_id', $sub->id)->where('status', 'pending_payment')->count());
+        $this->assertNotNull($last->fresh());
+
+        $this->actingAs($user)->get(route('dashboard.invoices.show', $fresh))->assertOk();
+        $this->post(route('dashboard.orders.pay-wallet', $fresh->order_id))->assertSessionMissing('error');
+        $this->assertSame(['paid', S::ACTIVE], [$fresh->fresh()->status, $sub->fresh()->status]);
+        $this->assertSame(1, $sub->events()->where('type', 'renewal')->count());
+    }
+
+    public function test_a_suspended_client_who_cancelled_the_renewal_order_can_still_pay(): void
+    {
+        [$user, , $sub] = $this->suspendedSubscription();
+        $this->actingAs($user)->delete(route('dashboard.orders.cancel', $sub->fresh()->renewal_order_id))->assertSessionHas('success');
+        app(RenewalService::class)->run();
+        $this->assertSame(S::SUSPENDED, $sub->fresh()->status);
+        $this->pay($user, Invoice::where('subscription_id', $sub->id)->sole()->order);
+        $this->assertSame(S::REACTIVATION_PENDING, $sub->fresh()->status);
     }
 
     public function test_auto_suspension_queues_a_staff_task_per_service_and_never_suspends_without_adapter(): void
