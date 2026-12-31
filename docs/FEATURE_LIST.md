@@ -222,7 +222,7 @@ Test round of 2026-12-31 on a local copy with an isolated database and faked pay
 | R101 | POST /admin/orders/{order}/note [admin.orders.note] | Pass |
 | R102 | POST /admin/orders/{order}/payment [admin.orders.payment] | Pass |
 | R103 | POST /admin/orders/{order}/refund-complete [admin.orders.refund-complete] | Pass |
-| R104 | POST /admin/orders/{order}/refund-request [admin.orders.refund-request] | Pass |
+| R104 | POST /admin/orders/{order}/refund-request [admin.orders.refund-request] (button "Request refund", VpsRefundRequestTest) | Pass |
 | R105 | POST /admin/orders/{order}/refund-reverse [admin.orders.refund-reverse] | Pass |
 | R106 | GET /admin/plans [admin.plans.index] | Pass |
 | R107 | POST /admin/plans [admin.plans.store] | Pass |

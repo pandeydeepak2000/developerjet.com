@@ -87,6 +87,23 @@ class Order extends Model
             && ! in_array($this->status, [OrderStatus::DRAFT, OrderStatus::PENDING_PAYMENT, OrderStatus::CANCELLED, OrderStatus::REFUNDED], true);
     }
 
+    /**
+     * May staff start a full refund under the VPS rule (App\Support\RefundPolicy)? Paid, only VPS plans, nothing
+     * delivered yet and no install running. Other products wait for the owner's refund rules.
+     */
+    public function vpsRefundable(): bool
+    {
+        if (! $this->moneyReceived() || ! in_array($this->status, [OrderStatus::PAID, OrderStatus::AWAITING_PROVISIONING, OrderStatus::FAILED], true)) {
+            return false;
+        }
+        $items = $this->items()->with('plan')->get();
+        $services = $this->services()->get();
+
+        return $items->isNotEmpty() && $items->every(fn (OrderItem $i) => $i->plan?->kind === 'hosting')
+            && $services->isNotEmpty() && $services->every(fn (Service $s) => in_array($s->status, ['pending_provisioning', 'failed'], true))
+            && ! Deployment::whereIn('service_id', $services->pluck('id'))->whereIn('status', ['queued', 'preflight', 'running'])->exists();
+    }
+
     public function payableMinor(): int
     {
         return max(0, (int) $this->total_minor - (int) $this->wallet_applied_minor);

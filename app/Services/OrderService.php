@@ -507,6 +507,20 @@ class OrderService
         return $this->transition($order, S::REFUND_PENDING, $actor, 'Refund requested: '.$reason);
     }
 
+    /** The "Request refund" button: full refund of a paid VPS order that is not active yet, checked under a lock. */
+    public function requestVpsRefund(Order $order, User $actor, string $reason): Order
+    {
+        return DB::transaction(function () use ($order, $actor, $reason) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked->services()->lockForUpdate()->get(); // an install starts under the same lock
+            if (! $locked->vpsRefundable()) {
+                throw new OrderException('A refund can be requested only for a paid VPS order that is not active yet and has no install running.');
+            }
+
+            return $this->requestRefund($locked, $actor, $reason);
+        });
+    }
+
     /** Admin confirms the refund. Gateway refunds are executed outside the app until a verified refund API integration exists. */
     public function completeRefund(Order $order, User $actor, bool $toWallet): Order
     {

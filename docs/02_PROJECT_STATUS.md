@@ -4,7 +4,7 @@ Last updated: 2026-12-31. "Verified live" = ran on the owner's test VPS or the l
 
 ## Current verified baseline
 
-- Full suite (2026-12-31, Phase 1, test round and the VPS refund rule): 685 tests, no failures. 28 bugs found by review and testing are listed as fixed or open in `docs/HANDOFF.md`; every route and button: `docs/FEATURE_LIST.md`. Layout of 76 pages compared at 1280 px and 360 px before and after the CSS clean-up. Nothing of Phase 1 has run on production yet.
+- Full suite (2026-12-31, Phase 1, test round and the VPS refund rule with its admin button): 691 tests, no failures. 28 bugs found by review and testing are listed as fixed or open in `docs/HANDOFF.md`; every route and button: `docs/FEATURE_LIST.md`. Layout of 76 pages compared at 1280 px and 360 px before and after the CSS clean-up. Nothing of Phase 1 has run on production yet.
 - Full suite (2026-12-19, after SEO & conversion basics): 571 tests; 569 pass. The 2 failures are in `AgentHostingCatalogTest`, which still expects Aurora at ₹1,299 after commit b9e93da repriced it to ₹1,199 (test needs updating; not caused by the SEO work).
 - Full suite (2026-12-06, after AI connectors / MCP + public page): 560 passed (5779 assertions).
 - Checks run at each milestone: `php artisan test`, `npm run build`, `vendor/bin/pint --test`; `composer audit` had no advisories at the v0.4 and v0.5 checkpoints.

@@ -309,12 +309,18 @@
 
             @php
                 $canCancel = $u->hasPermission('orders.edit') && ! $order->paid_at && ! in_array($order->status, ['cancelled', 'refunded']);
+                $canRequestRefund = $u->hasPermission('orders.refund') && $order->vpsRefundable();
             @endphp
-            @if ($canCancel || $order->status === 'refund_pending')
+            @if ($canCancel || $canRequestRefund || $order->status === 'refund_pending')
                 <h2>Actions</h2>
                 @if ($canCancel)
                     <form method="POST" action="{{ route('admin.orders.cancel', $order) }}" class="admin-inline-form" onsubmit="return confirm('Cancel this order?')">@csrf
                         <input name="reason" placeholder="Reason" required maxlength="500"><button class="admin-btn admin-btn-danger" type="submit">Cancel order</button></form>
+                @endif
+                @if ($canRequestRefund)
+                    <p class="muted small">The VPS is not active yet, so the client can get a full refund. The client sees the reason in the order timeline.</p>
+                    <form method="POST" action="{{ route('admin.orders.refund-request', $order) }}" class="admin-inline-form" data-submit-once="Saving…" onsubmit="return confirm('Request a full refund for this order? Setup stops until the refund is completed or withdrawn.')">@csrf
+                        <input name="reason" placeholder="Refund reason" aria-label="Refund reason" required maxlength="500"><button class="admin-btn admin-btn-danger" type="submit">Request refund</button></form>
                 @endif
                 @if ($order->status === 'refund_pending')
                     @if ($u->hasPermission('orders.refund') && $u->hasPermission('orders.approve'))

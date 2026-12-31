@@ -217,7 +217,7 @@ class RenewalLifecycleTest extends TestCase
     private function refund(Order $order): void
     {
         $this->actingAs($this->staff());
-        $this->post(route('admin.orders.refund-request', $order), ['reason' => 'x'])->assertSessionHas('success');
+        app(OrderService::class)->requestRefund($order, auth()->user(), 'x'); // the page offers this only before a VPS is active
         $this->post(route('admin.orders.refund-complete', $order), ['destination' => 'wallet'])->assertSessionHas('success');
     }
 

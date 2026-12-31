@@ -18,7 +18,7 @@ use Tests\TestCase;
 /**
  * Reboot lock and server activity log: after Reboot every server button is paused until the server is really back
  * (fresh uptime), the panel says so instead of showing SSH errors, and both the customer and staff can see who ran
- * which action and when. Also: the order page's "Save & deploy now" and the removed refund box.
+ * which action and when. Also: the order page's "Save & deploy now" and no refund box without the refund permission.
  */
 class RebootLockTest extends TestCase
 {
@@ -153,7 +153,7 @@ class RebootLockTest extends TestCase
         $this->actingAs($this->staff('billing-staff'))->getJson(route('admin.services.reboot-status', $service))->assertForbidden();
     }
 
-    public function test_save_and_deploy_starts_the_install_and_the_refund_box_is_gone(): void
+    public function test_save_and_deploy_starts_the_install_and_administrators_see_no_refund_box(): void
     {
         $service = $this->paid();
         $admin = $this->staff('admin');

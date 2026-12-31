@@ -393,8 +393,11 @@ class DeploymentService
         $live = $deployment->mode === 'live';
         $label = $live ? '' : ' (DRY RUN)';
 
-        // The order may have been refunded or cancelled while this deployment waited in the queue.
-        if ($blocked = ActivationGuard::reason($service->order()->firstOrFail())) {
+        // The order may have been refunded, put up for refund or cancelled while this deployment waited in the queue.
+        $order = $service->order()->firstOrFail();
+        $blocked = ActivationGuard::reason($order)
+            ?? ($order->status === S::REFUND_PENDING ? 'A refund was requested for order '.$order->number.', so nothing is installed.' : null);
+        if ($blocked) {
             $deployment->update(['status' => 'failed', 'finished_at' => now(), 'error_summary' => mb_substr($blocked, 0, 250)]);
             $service->server?->update(['deployment_status' => 'none']);
 

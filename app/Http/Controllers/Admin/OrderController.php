@@ -133,7 +133,7 @@ class OrderController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
 
         try {
-            $this->orders->requestRefund($order, $request->user(), $data['reason']);
+            $this->orders->requestVpsRefund($order, $request->user(), $data['reason']);
         } catch (OrderException $e) {
             return back()->with('error', $e->getMessage());
         }
