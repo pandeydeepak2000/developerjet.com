@@ -32,7 +32,7 @@
 
     <section class="refund-help-section section-shell">
         <div><span class="eyebrow">Something doesn’t look right?</span><h2>We’re happy to <span>look into it.</span></h2></div>
-        <div class="refund-help-copy"><p>If you believe you were charged in error or have an issue with activation or VPS setup, contact us as soon as possible. We’ll review the details and help resolve the issue. This does not create an exception to the non-refundable policy for activated digital services or active VPS plans.</p><div class="refund-contact-actions"><a class="button-primary" {{ \App\Support\SalesChat::attrs('help with a billing or activation issue') }}>Message our team <span aria-hidden="true">↗</span></a></div></div>
+        <div class="refund-help-copy"><p>If you believe you were charged in error or have an issue with activation or VPS setup, <a href="{{ route('dashboard.tickets.create') }}">open a support ticket</a> or contact Sales as soon as possible. We’ll review the details and help resolve the issue. This does not create an exception to the non-refundable policy for activated digital services or active VPS plans.</p><div class="refund-contact-actions"><a class="button-primary" {{ \App\Support\SalesChat::attrs('help with a billing or activation issue') }}>Message our team <span aria-hidden="true">↗</span></a></div></div>
     </section>
 
     <x-page-details

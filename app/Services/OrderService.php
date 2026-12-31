@@ -507,7 +507,7 @@ class OrderService
         return $this->transition($order, S::REFUND_PENDING, $actor, 'Refund requested: '.$reason);
     }
 
-    /** The "Request refund" button: full refund of a paid VPS order that is not active yet, checked under a lock. */
+    /** Refunds are asked for by ticket or Sales (no button on any page). Starts the full refund of a paid VPS order that is not active yet, checked under a lock. */
     public function requestVpsRefund(Order $order, User $actor, string $reason): Order
     {
         return DB::transaction(function () use ($order, $actor, $reason) {

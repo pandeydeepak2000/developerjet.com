@@ -28,11 +28,11 @@ The full workflow is in `docs/03_COMPLETE_WORKFLOW.md`, the staff guide in `docs
 - **Invoices:** proforma before payment, number after payment. Series starts at 200001. Unpaid ones can be edited fully, paid ones only in text and notes.
 - **USDT:** the client gets a unique exact amount; `usdt:check` reads the chain every minute while a request is open. Anything that does not match exactly waits in Admin → USDT.
 - **VPS refund rule (owner, 2026-12-31):** full refund until the VPS is active, non-refundable afterwards. One text in `App\Support\RefundPolicy`, shown on the refund page, terms, home and product FAQs and beside the checkout checkbox. The product list comes from the live catalogue.
-- **Refund of an order:** **Request refund** on the admin order page starts it, only for paid orders with VPS plans alone, nothing active and no install running (`Order::vpsRefundable`, checked again on the server; permission `orders.refund`). Orders in *refund pending* show Complete / Withdraw and are not installed. Completing one is recorded by staff, creates a credit note, cancels the service, ends its subscription and opens a retention task.
+- **Refund of an order:** no page has a button to request one (owner decision): clients open a support ticket or contact Sales. The staff route `admin.orders.refund-request` accepts only paid orders with VPS plans alone, nothing active and no install running (`Order::vpsRefundable`). Orders in *refund pending* show Complete / Withdraw and are not installed. Completing one is recorded by staff, creates a credit note, cancels the service, ends its subscription and opens a retention task.
 
 ## 3. Test results
 
-- Automated suite: 691 tests, no failures. `pint --test` and the asset build pass.
+- Automated suite: 692 tests, no failures. `pint --test` and the asset build pass.
 - Separate tester: all 41 purchasable plans ordered twice (online with GST, and by wallet), up to an active service, with every invoice checked; 15 quote-only and 3 automation plans through their quote flow; 41 client routes tried with another client's records; six staff roles on every admin write route; about 3,400 changed form submissions; client, admin and public pages at 360 and 1280 px.
 - The tester found 21 bugs. 19 are fixed with tests or browser checks; two need an owner decision (section 7). The developer review found 7 more, all fixed.
 - The clean-up of unused CSS was compared element by element on 76 pages in two widths: no difference.
@@ -84,7 +84,7 @@ Commands: `docs/05_CPANEL_DEPLOYMENT.md` section 6. This release needs composer 
 ## 7. Owner decisions
 
 1. Refund rule for AI All-Access.
-2. Which roles may refund? By default only the Super Admin has `orders.refund` and `orders.approve`. An order that mixes a VPS with another product cannot be refunded from the page until the rules for the other products are decided.
+2. Which roles may refund? By default only the Super Admin has `orders.refund` and `orders.approve`. Staff also have no button to start a refund in the system, so after paying one back the order, service, subscription and credit note must still be closed; decide how.
 3. Approval of the digital-services refund draft (points a to e).
 4. Plan stock: a real sales limit? If so, does it go back up on cancel or refund? (Today it is not counted, so a plan with stock 1 can be sold more often.)
 5. Cart: show setup fee and discount there too? (Today only at checkout, before payment.) And change the text "Prices are indicative"?

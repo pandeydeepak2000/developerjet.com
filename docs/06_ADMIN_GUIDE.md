@@ -182,7 +182,7 @@ Suspend aur Reinstall ke liye `servers.edit` permission bhi chahiye.
 
 - **Billing card:** items, discount, tax, wallet se kitna kata, total, billing naam/phone/GSTIN, payment attempts, invoice PDF.
 - **Cancel order:** sirf unpaid order, reason zaroori.
-- **Refund:** niyam (2026-12-31): VPS active hone se pehle poora refund, active hone ke baad nahi. **Request refund** button sirf paid VPS order par dikhta hai jo abhi active nahi hua aur jiska install chal nahi raha (permission `orders.refund`). Reason likho; client ko bhi dikhta hai. Phir order *refund pending* hota hai, setup ruk jata hai, aur **Complete refund** / **Withdraw refund request** dikhte hain.
+- **Refund:** niyam (2026-12-31): VPS active hone se pehle poora refund, active hone ke baad nahi. Refund ka button kisi page par nahi hai: client support ticket kholta hai ya Sales se baat karta hai. Order pehle se *refund pending* ho to setup ruk jata hai aur **Complete refund** / **Withdraw refund request** dikhte hain.
 - **Timeline:** order ki poori kahani. **Add note** se note likho; "Internal" tick ho to client ko nahi dikhta.
 
 ### AI All-Access order

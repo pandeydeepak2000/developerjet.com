@@ -77,6 +77,6 @@ class RefundPolicyTest extends TestCase
     {
         $body = DocArticle::where('slug', 'cart-and-checkout')->value('body');
         $this->assertStringContainsString('non-refundable once your VPS is active', $body);
-        $this->assertStringContainsString('you can ask for a full refund', $body);
+        $this->assertStringContainsString('you can get a full refund: open a Billing ticket or contact Sales', $body);
     }
 }

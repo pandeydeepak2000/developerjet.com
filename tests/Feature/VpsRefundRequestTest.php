@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\BuildsFixtures;
 use Tests\TestCase;
 
-/** "Request refund" on the admin order page: only for paid VPS orders that are not active yet (owner, 2026-12-31). */
+/**
+ * Refunds are asked for by support ticket or Sales: no page has a "Request refund" button (owner, 2026-12-31).
+ * The staff route behind it still accepts only paid VPS orders that are not active yet.
+ */
 class VpsRefundRequestTest extends TestCase
 {
     use BuildsFixtures, RefreshDatabase;
@@ -37,13 +40,22 @@ class VpsRefundRequestTest extends TestCase
         return $this->placeOrder($user, $slug, 'tok-'.uniqid(), ['payment_method' => 'wallet']);
     }
 
-    private function assertOffered(Order $order): void
+    private function assertNoButton(Order $order): void
     {
         $this->get(route('admin.orders.show', $order))->assertOk()
-            ->assertSee('Request refund')->assertSee(route('admin.orders.refund-request', $order), false);
+            ->assertDontSee('Request refund')->assertDontSee(route('admin.orders.refund-request', $order), false);
     }
 
-    /** Neither the button nor a direct POST works. */
+    public function test_the_client_has_no_refund_button_and_the_refund_page_points_to_tickets_and_sales(): void
+    {
+        $order = $this->paidOrder();
+        $this->actingAs($order->user, 'web');
+        foreach ([route('dashboard.orders.show', $order), route('dashboard.services.show', $order->services()->sole())] as $url) {
+            $this->get($url)->assertOk()->assertDontSee('Request refund')->assertDontSee('refund-request', false);
+        }
+        $this->get('/refund')->assertOk()->assertSee('open a support ticket or contact Sales')->assertSee(route('dashboard.tickets.create'), false);
+    }
+
     private function assertRefused(Order $order): void
     {
         $before = $order->fresh()->status;
@@ -52,14 +64,14 @@ class VpsRefundRequestTest extends TestCase
         $this->assertSame($before, $order->fresh()->status);
     }
 
-    public function test_a_paid_vps_order_that_is_not_active_is_refunded_in_full_from_the_page(): void
+    public function test_a_paid_vps_order_that_is_not_active_is_refunded_in_full(): void
     {
         $order = $this->paidOrder();
         $wallet = $order->user->wallet;
         $this->assertSame(0, $wallet->fresh()->balance_minor);
         $this->actingAs($this->staff());
 
-        $this->assertOffered($order);
+        $this->assertNoButton($order);
         $this->post(route('admin.orders.refund-request', $order), ['reason' => 'Client changed their mind'])->assertSessionHas('success');
         $this->assertSame(S::REFUND_PENDING, $order->fresh()->status);
 
@@ -79,7 +91,7 @@ class VpsRefundRequestTest extends TestCase
         $orders->transition($order->fresh(), S::FAILED);
         $this->actingAs($this->staff());
 
-        $this->assertOffered($order);
+        $this->assertNoButton($order);
         $this->post(route('admin.orders.refund-request', $order), ['reason' => ''])->assertSessionHasErrors('reason');
         $this->assertSame(S::FAILED, $order->fresh()->status);
         $this->post(route('admin.orders.refund-request', $order), ['reason' => 'Setup failed'])->assertSessionHas('success');

@@ -11,7 +11,7 @@ use App\Models\ProductCategory;
  */
 class RefundPolicy
 {
-    public const VPS = 'VPS plans are non-refundable once your VPS is active. If you have paid and your VPS is not active yet, you can ask for a full refund.';
+    public const VPS = 'VPS plans are non-refundable once your VPS is active. If you have paid and your VPS is not active yet, you can get a full refund: open a support ticket or contact Sales.';
 
     public const VPS_QUESTION = 'Can I get a refund?';
 

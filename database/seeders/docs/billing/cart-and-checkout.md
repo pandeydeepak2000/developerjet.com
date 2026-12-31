@@ -39,7 +39,7 @@ Open the order from **Dashboard → Orders**:
 - **Pay** — complete payment for an unpaid order, online or from your wallet when the balance covers the whole order.
 - **Cancel order** — cancel an order that has not been paid. Any wallet funds reserved for it are returned to your wallet.
 
-> **Warning:** A paid order cannot be cancelled from the dashboard. VPS plans are non-refundable once your VPS is active. If you have paid and your VPS is not active yet, you can ask for a full refund: open a Billing ticket. See the [Refund Policy](/refund).
+> **Warning:** A paid order cannot be cancelled from the dashboard. VPS plans are non-refundable once your VPS is active. If you have paid and your VPS is not active yet, you can get a full refund: open a Billing ticket or contact Sales. See the [Refund Policy](/refund).
 
 ## Troubleshooting
 
