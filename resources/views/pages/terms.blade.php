@@ -45,6 +45,7 @@
         cta-title="Need help interpreting these terms?"
         cta-description="Contact our team before choosing or purchasing a service."
         cta-label="Contact DeveloperJet"
+        about="help with the terms of service"
         :cta-url="route('contact')"
     />
 @endsection

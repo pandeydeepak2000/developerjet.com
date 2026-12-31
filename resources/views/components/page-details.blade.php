@@ -7,6 +7,7 @@
     'ctaDescription',
     'ctaLabel',
     'ctaUrl',
+    'about' => null,
 ])
 
 <section class="dj-section dj-section--surface page-details-section">
@@ -28,4 +29,4 @@
     </div>
 </section>
 
-<x-cta class="page-next-step" variant="general" :title="$ctaTitle" :text="$ctaDescription" :primary-url="$ctaUrl" :primary-label="$ctaLabel" />
+<x-cta class="page-next-step" variant="general" :title="$ctaTitle" :text="$ctaDescription" :primary-url="$ctaUrl" :primary-label="$ctaLabel" :about="$about" />

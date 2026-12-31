@@ -103,7 +103,7 @@
                     @endforeach
                 </div>
             @else
-                <x-empty-state title="Online payment unavailable" text="Online payment is not enabled yet. Pay from your wallet, or contact Sales." action="Contact Sales" :action-url="route('contact')" />
+                <x-empty-state title="Online payment unavailable" text="Online payment is not enabled yet. Pay from your wallet, or contact Sales." action="Contact Sales" :action-url="\App\Support\SalesChat::url('help with paying order '.$order->number)" />
             @endif
             @if ($checkout && count($gateways) > 1)
                 <p class="muted small">Or pay with:

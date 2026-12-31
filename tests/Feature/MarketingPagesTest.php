@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\Setting;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,6 +15,7 @@ class MarketingPagesTest extends TestCase
     {
         parent::setUp();
         $this->seed(CatalogSeeder::class);
+        Setting::set('sales.phone', '+91 98765 43210'); // the Sales buttons need a number
     }
 
     public function test_marketing_pages_are_available(): void
@@ -99,7 +101,6 @@ class MarketingPagesTest extends TestCase
 
         $this->assertSame(3, substr_count($content, 'data-plan-card'));
         $this->assertSame(3, substr_count($content, 'class="plan-get-started"'));
-        $this->assertStringNotContainsString('>+91 76888 55600<', strstr($content, '<footer', true), 'No sales phone in the page body (the site footer lists it since 2026-12-19).');
         $this->assertStringNotContainsString('Call sales', $content);
         $this->assertStringNotContainsString('WhatsApp <span', $content);
     }
@@ -144,7 +145,6 @@ class MarketingPagesTest extends TestCase
 
         $this->assertSame(3, substr_count($content, 'data-plan-card'));
         $this->assertSame(3, substr_count($content, 'class="plan-get-started"'));
-        $this->assertStringNotContainsString('>+91 76888 55600<', strstr($content, '<footer', true), 'No sales phone in the page body (the site footer lists it since 2026-12-19).');
         $this->assertStringNotContainsString('Call sales', $content);
         $this->assertStringNotContainsString('WhatsApp <span', $content);
     }

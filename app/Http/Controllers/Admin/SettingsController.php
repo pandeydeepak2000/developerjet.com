@@ -56,7 +56,7 @@ class SettingsController extends Controller
         }
 
         return [
-            'company' => ['title' => 'Company & invoicing', 'note' => 'These details are printed on invoices only, never on the website. A client with a GSTIN gets a GST invoice from the registered company. Everyone else, and every order paid from the wallet, gets a normal invoice from DeveloperJet. The Sales number is used only to open WhatsApp from the Contact and Sales buttons; the buttons stay hidden until it is filled in.', 'fields' => [
+            'company' => ['title' => 'Company & invoicing', 'note' => 'These details are printed on invoices only, never on the website (only the billing email is also shown in the website footer). A client with a GSTIN gets a GST invoice from the registered company. Everyone else, and every order paid from the wallet, gets a normal invoice from DeveloperJet. The Sales number is used only to open WhatsApp from the Contact and Sales buttons; the buttons stay hidden until it is filled in.', 'fields' => [
                 ['company.name', 'GST invoice: registered company name', 'text', 'nullable|string|max:150'],
                 ['company.gstin', 'GST invoice: company GSTIN', 'text', 'nullable|string|max:15|regex:/^[0-9A-Z]{15}$/'],
                 ['company.address', 'GST invoice: registered address', 'textarea', 'nullable|string|max:500'],
@@ -66,7 +66,7 @@ class SettingsController extends Controller
                 ['invoice.credit_prefix', 'Credit note prefix', 'text', 'nullable|alpha_num|max:10', null, 'CN'],
                 ['sales.phone', 'Sales WhatsApp number with country code', 'text', ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9 \-]{10,20}$/']],
             ]],
-            'analytics' => ['title' => 'Google Analytics & Search Console', 'note' => 'The Google tag is added to every public page and the customer dashboard on the live site (never to the admin or staff pages, and not on local or test copies). Untick it to switch the tag off. Search Console ownership is verified by public/googleaaca6daebf30f394.html — do not delete that file. Sitemap for Search Console: '.url('/sitemap.xml'), 'fields' => [
+            'analytics' => ['title' => 'Google Analytics & Search Console', 'note' => 'The Google tag is loaded on the public pages and the customer dashboard of the live site, and only for visitors who press “Accept all cookies” (never to the admin or staff pages, and not on local or test copies). Untick it to switch the tag off. Search Console ownership is verified by public/googleaaca6daebf30f394.html — do not delete that file. Sitemap for Search Console: '.url('/sitemap.xml'), 'fields' => [
                 ['analytics.google_tag_enabled', 'Add the Google tag to the website', 'checkbox', 'nullable|boolean', null, true],
                 ['analytics.google_tag_id', 'Google tag ID (GTM-…, G-… or GT-…)', 'text', 'nullable|string|max:30|regex:/^[A-Z]{1,3}-[A-Z0-9]{4,20}$/', null, 'GTM-WDGFNR66'],
             ]],

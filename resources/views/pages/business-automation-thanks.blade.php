@@ -25,7 +25,7 @@
                         <a class="dj-btn dj-btn--primary" href="{{ route('dashboard.automation.show', $c['id']) }}">View in your dashboard</a>
                     @endif
                     <a class="dj-btn dj-btn--secondary" href="{{ route('business-automation') }}">Back to Business Automation</a>
-                    <a class="dj-link" href="{{ route('contact') }}">Contact Sales <x-icon name="arrow-right" :size="16" /></a>
+                    <a class="dj-link" {{ \App\Support\SalesChat::attrs('my Business Automation request') }}>Contact Sales <x-icon name="arrow-right" :size="16" /></a>
                 </div>
                 <p class="dj-muted small">Nothing has been charged. A quotation is sent separately and nothing is payable unless you accept it.</p>
             </div>

@@ -1,9 +1,5 @@
 @props(['mode', 'token' => null, 'email' => null, 'wait' => 0])
 
-@php
-    $supportMessage = rawurlencode('Hi DeveloperJet, I need help with my account.');
-@endphp
-
 <section class="auth-card">
     <a class="auth-back-link" href="{{ route('home') }}"><span aria-hidden="true">←</span> Back to home</a>
 
@@ -91,7 +87,7 @@
             <x-recaptcha />
             <button class="auth-submit" type="submit"><span class="btn-label">Send reset link</span><span class="btn-spinner" aria-hidden="true"></span></button>
         </form>
-        <a class="auth-secondary-action" href="https://wa.me/917688855600?text={{ $supportMessage }}" target="_blank" rel="noopener noreferrer">Need help? Message Sales on WhatsApp <span aria-hidden="true">↗</span></a>
+        @if (\App\Support\SalesChat::enabled())<a class="auth-secondary-action" {{ \App\Support\SalesChat::attrs('help with my account') }}>Need help? Message Sales on WhatsApp <span aria-hidden="true">↗</span></a>@endif
         <p class="auth-switch"><a href="{{ route('login') }}">Back to log in</a></p>
     @elseif ($mode === 'reset')
         <span class="auth-card-kicker">CHOOSE A NEW PASSWORD</span>

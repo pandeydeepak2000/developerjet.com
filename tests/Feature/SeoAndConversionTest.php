@@ -97,7 +97,8 @@ class SeoAndConversionTest extends TestCase
 
         $this->assertSame('DeveloperJet', $org['name']);
         $this->assertSame('https://developerjet.com/images/logo.png', $org['logo']);
-        $this->assertSame('+917688855600', $org['contactPoint'][0]['telephone']);
+        $this->assertArrayNotHasKey('contactPoint', $org);
+        $this->assertArrayNotHasKey('address', $org);
         $this->assertSame('billing@example.test', $org['email']);
         $this->assertArrayNotHasKey('sameAs', $org, 'No social links until the owner confirms them.');
 
@@ -139,29 +140,17 @@ class SeoAndConversionTest extends TestCase
 
     public function test_whatsapp_button_names_the_product_and_is_hidden_at_checkout(): void
     {
+        $this->assertStringNotContainsString('data-wa-float', $this->get('/n8n')->getContent(), 'Hidden until a number is saved.');
+        Setting::set('sales.phone', '+91 98765 43210');
         $html = $this->get('/n8n')->getContent();
-        $this->assertStringContainsString('data-wa-float', $html);
-        $this->assertStringContainsString(rawurlencode('Hi DeveloperJet, I would like to know more about n8n Automation Hosting.'), $html);
-
-        $this->assertStringContainsString(rawurlencode('know more about Claude Code Hosting.'), $this->get('/claude-code')->getContent());
-        $this->assertStringContainsString(rawurlencode('know more about your plans.'), $this->get('/plans')->getContent());
+        $this->assertMatchesRegularExpression('#dj-wa-float" href="[^"]*/chat/sales\?about=n8n%20Automation%20Hosting"#', $html);
+        $this->assertStringContainsString('chat/sales?about=Claude%20Code%20Hosting"', $this->get('/claude-code')->getContent());
+        $this->assertSame('https://wa.me/919876543210?text='.rawurlencode('Hi DeveloperJet, I would like to know more about n8n Automation Hosting.'), $this->get('/chat/sales?about=n8n%20Automation%20Hosting')->headers->get('Location'));
+        $this->assertStringContainsString(rawurlencode('I need help with my account.'), $this->get('/chat/sales?about=help%20with%20my%20account')->headers->get('Location'));
 
         $this->approve('hermes-cli-launch', 1000);
         $this->actingAs($this->customer(), 'web')->post('/cart', ['plan' => 'hermes-cli-launch', 'billing_interval' => 'monthly']);
         $this->assertStringNotContainsString('data-wa-float', $this->get('/checkout')->assertOk()->getContent());
-    }
-
-    public function test_footer_shows_business_details_only_once_they_are_set(): void
-    {
-        $html = $this->get('/')->getContent();
-        $this->assertStringContainsString('href="tel:+917688855600"', $html);
-        $this->assertStringNotContainsString('GSTIN', $html);
-
-        Setting::set('company.gstin', '22AAAAA0000A1Z5');
-        Setting::set('company.address', 'Test City, India');
-        $html = $this->get('/')->getContent();
-        $this->assertStringContainsString('GSTIN: 22AAAAA0000A1Z5', $html);
-        $this->assertStringContainsString('Test City, India', $html);
     }
 
     public function test_add_to_cart_begin_checkout_and_purchase_reach_the_data_layer_once(): void

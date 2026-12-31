@@ -5,7 +5,6 @@
 
 @section('content')
 @php
-$salesBase = 'https://wa.me/917688855600?text=';
 
 $plans = [
     [
@@ -30,7 +29,7 @@ $plans = [
         ],
         'delivery' => '5–7 days',
         'ideal'    => 'Startups, freelancers, product launches',
-        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the Web Development Starter package (₹5,000). Please share more details.'),
+        'sales'    => 'the Web Development Starter package',
     ],
     [
         'tier'     => 'Standard',
@@ -56,7 +55,7 @@ $plans = [
         ],
         'delivery' => '10–15 days',
         'ideal'    => 'SMBs, service businesses, agencies',
-        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the Web Development Standard package (₹10,000). Please share more details.'),
+        'sales'    => 'the Web Development Standard package',
     ],
     [
         'tier'     => 'Advanced',
@@ -82,7 +81,7 @@ $plans = [
         ],
         'delivery' => '3–5 weeks',
         'ideal'    => 'eCommerce, portals, SaaS landing pages',
-        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the Web Development Advanced package (₹20,000). Please share more details.'),
+        'sales'    => 'the Web Development Advanced package',
     ],
 ];
 
@@ -132,7 +131,7 @@ $faq = [
             <p class="dj-lede">From fast landing pages to custom web applications — three clear packages built for Indian businesses. AI-assisted development means faster delivery without cutting corners.</p>
             <div class="dj-actions">
                 <a class="dj-btn dj-btn--primary dj-btn--lg" href="#packages">View packages <x-icon name="arrow-right" :size="18" /></a>
-                <a class="dj-btn dj-btn--secondary dj-btn--lg" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I am interested in web development. Please share more details.') }}" target="_blank" rel="noopener noreferrer">WhatsApp us</a>
+                @if (\App\Support\SalesChat::enabled())<a class="dj-btn dj-btn--secondary dj-btn--lg" {{ \App\Support\SalesChat::attrs('web development packages') }}>WhatsApp us</a>@endif
             </div>
             <div class="dj-badges">
                 <span class="dj-badge dj-badge--blue"><x-icon name="spark" :size="15" /> AI-assisted development</span>
@@ -187,7 +186,7 @@ $faq = [
                         </ul>
                     </div>
                     <div class="dj-plan__actions">
-                        <a class="plan-request" href="{{ $plan['sales'] }}" target="_blank" rel="noopener noreferrer">
+                        <a class="plan-request" {{ \App\Support\SalesChat::attrs($plan['sales']) }}>
                             Get started <x-icon name="arrow-right" :size="16" />
                         </a>
                     </div>
@@ -256,10 +255,12 @@ $faq = [
             <h2 id="wd-faq-title">Common questions</h2>
             <p class="dj-section-head__text">Not sure which package fits? Message us on WhatsApp — we'll recommend the right one based on your business in a few messages.</p>
             <div class="dj-actions">
-                <a class="dj-btn dj-btn--primary" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I have a question about your web development packages.') }}" target="_blank" rel="noopener noreferrer">
+                @if (\App\Support\SalesChat::enabled())
+                <a class="dj-btn dj-btn--primary" {{ \App\Support\SalesChat::attrs('web development packages') }}>
                     <x-icon name="chat" :size="18" /> WhatsApp us
                 </a>
-                <a class="dj-btn dj-btn--secondary" href="{{ route('contact') }}">Contact form</a>
+                @endif
+                <a class="dj-btn dj-btn--secondary" href="{{ route('contact') }}">Contact page</a>
             </div>
         </div>
         <div class="dj-faq">

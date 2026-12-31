@@ -30,6 +30,8 @@ class GoogleTagAndSitemapTest extends TestCase
         config(['app.env' => 'production']);
         $home = $this->get('/')->assertOk()->getContent();
         $this->assertSame(1, substr_count($home, self::TAG));
+        $this->assertDoesNotMatchRegularExpression('#<(script|iframe|img|link)[^>]+google#i', $home, 'Nothing loads from Google by itself.');
+        $this->assertStringContainsString('if (/(?:^|; )dj_cookies=accepted/.test(document.cookie)) window.djLoadTag();', $home);
         $this->assertLessThan(strpos($home, '</head>'), strpos($home, self::TAG), 'In the <head>.');
         $this->get('/plans')->assertSee(self::TAG, false);
         $this->get('/login')->assertSee(self::TAG, false);

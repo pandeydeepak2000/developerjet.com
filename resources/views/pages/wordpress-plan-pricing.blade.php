@@ -5,7 +5,6 @@
 
 @section('content')
 @php
-$salesBase = 'https://wa.me/917688855600?text=';
 
 $plans = [
     [
@@ -29,7 +28,7 @@ $plans = [
             'WooCommerce / ecommerce',
         ],
         'delivery' => '1–2 weeks',
-        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the WordPress Starter package (₹5,000). Please share more details.'),
+        'sales'    => 'the WordPress Starter package',
     ],
     [
         'tier'     => 'Standard',
@@ -53,7 +52,7 @@ $plans = [
             'Membership or booking system',
         ],
         'delivery' => '2–3 weeks',
-        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the WordPress Standard package (₹10,000). Please share more details.'),
+        'sales'    => 'the WordPress Standard package',
     ],
     [
         'tier'     => 'Advanced',
@@ -76,7 +75,7 @@ $plans = [
             'Post-launch content updates',
         ],
         'delivery' => '4–6 weeks',
-        'sales'    => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the WordPress Advanced package (₹20,000). Please share more details.'),
+        'sales'    => 'the WordPress Advanced package',
     ],
 ];
 
@@ -118,7 +117,7 @@ $faq = [
             <p class="dj-lede">Professional WordPress websites built for your business — from simple landing pages to full ecommerce stores. Three clear packages, upfront pricing, and no work starts until you agree a quote.</p>
             <div class="dj-actions">
                 <a class="dj-btn dj-btn--primary dj-btn--lg" href="#packages">View packages <x-icon name="arrow-right" :size="18" /></a>
-                <a class="dj-btn dj-btn--secondary dj-btn--lg" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I am interested in WordPress development. Please share more details.') }}" target="_blank" rel="noopener noreferrer">WhatsApp us</a>
+                @if (\App\Support\SalesChat::enabled())<a class="dj-btn dj-btn--secondary dj-btn--lg" {{ \App\Support\SalesChat::attrs('WordPress development packages') }}>WhatsApp us</a>@endif
             </div>
             <div class="dj-badges">
                 <span class="dj-badge dj-badge--blue"><x-icon name="spark" :size="15" /> AI-assisted development</span>
@@ -172,7 +171,7 @@ $faq = [
                         </ul>
                     </div>
                     <div class="dj-plan__actions">
-                        <a class="plan-request" href="{{ $plan['sales'] }}" target="_blank" rel="noopener noreferrer">
+                        <a class="plan-request" {{ \App\Support\SalesChat::attrs($plan['sales']) }}>
                             Get started <x-icon name="arrow-right" :size="16" />
                         </a>
                     </div>
@@ -231,10 +230,12 @@ $faq = [
             <h2 id="wp-faq-title">Common questions</h2>
             <p class="dj-section-head__text">Still deciding? Talk to us on WhatsApp — we'll recommend the right package for your business in a few messages.</p>
             <div class="dj-actions">
-                <a class="dj-btn dj-btn--primary" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I have a question about your WordPress development packages.') }}" target="_blank" rel="noopener noreferrer">
+                @if (\App\Support\SalesChat::enabled())
+                <a class="dj-btn dj-btn--primary" {{ \App\Support\SalesChat::attrs('WordPress development packages') }}>
                     <x-icon name="chat" :size="18" /> WhatsApp us
                 </a>
-                <a class="dj-btn dj-btn--secondary" href="{{ route('contact') }}">Contact form</a>
+                @endif
+                <a class="dj-btn dj-btn--secondary" href="{{ route('contact') }}">Contact page</a>
             </div>
         </div>
         <div class="dj-faq">

@@ -1,4 +1,4 @@
-@props(['variant' => 'hosting', 'eyebrow' => null, 'title' => null, 'text' => null, 'primaryUrl' => null, 'primaryLabel' => null, 'secondaryUrl' => null, 'secondaryLabel' => null])
+@props(['variant' => 'hosting', 'eyebrow' => null, 'title' => null, 'text' => null, 'primaryUrl' => null, 'primaryLabel' => null, 'secondaryUrl' => null, 'secondaryLabel' => null, 'about' => null])
 @php
     // One CTA system for every public page. Copy per variant follows the owner brief:
     // hosting → Explore Plans / Contact Sales · services → Request Quote · docs → Find Help / Contact Support · ai → Choose a plan.
@@ -16,6 +16,9 @@
     ];
     $d = $defaults[$variant] ?? $defaults['hosting'];
     $id = 'cta-'.$variant;
+    // "Contact" and "Sales" buttons open WhatsApp; "Contact Support" keeps the contact page with the ticket links.
+    $href = fn (string $url) => $url === route('contact') && $variant !== 'docs'
+        ? \App\Support\SalesChat::attrs($about) : new \Illuminate\Support\HtmlString('href="'.e($url).'"');
 @endphp
 <section {{ $attributes->merge(['class' => 'dj-cta dj-cta--'.$variant]) }} aria-labelledby="{{ $id }}">
     <div class="dj-container">
@@ -26,8 +29,8 @@
                 <p>{{ $text ?? $d['text'] }}</p>
             </div>
             <div class="dj-actions">
-                <a class="dj-btn dj-btn--white dj-btn--lg" href="{{ $primaryUrl ?? $d['primary'][0] }}">{{ $primaryLabel ?? $d['primary'][1] }} <x-icon name="arrow-right" :size="18" /></a>
-                <a class="dj-btn dj-btn--outline-light dj-btn--lg" href="{{ $secondaryUrl ?? $d['secondary'][0] }}">{{ $secondaryLabel ?? $d['secondary'][1] }}</a>
+                <a class="dj-btn dj-btn--white dj-btn--lg" {{ $href($primaryUrl ?? $d['primary'][0]) }}>{{ $primaryLabel ?? $d['primary'][1] }} <x-icon name="arrow-right" :size="18" /></a>
+                <a class="dj-btn dj-btn--outline-light dj-btn--lg" {{ $href($secondaryUrl ?? $d['secondary'][0]) }}>{{ $secondaryLabel ?? $d['secondary'][1] }}</a>
             </div>
         </div>
     </div>

@@ -5,7 +5,6 @@
 
 @section('content')
     @php
-        $salesBase = 'https://wa.me/917688855600?text=';
         $plans = [
             [
                 'name' => 'Starter Store',
@@ -23,7 +22,7 @@
                     'Multi-currency support',
                     'Advanced inventory tools',
                 ],
-                'sales' => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the Ecommerce Development Starter Store package.'),
+                'sales' => 'the Ecommerce Development Starter Store package',
             ],
             [
                 'name' => 'Growth Store',
@@ -41,7 +40,7 @@
                     'Third-party ERP or CRM integration',
                     'Custom mobile app',
                 ],
-                'sales' => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the Ecommerce Development Growth Store package.'),
+                'sales' => 'the Ecommerce Development Growth Store package',
             ],
             [
                 'name' => 'Advanced Store',
@@ -59,7 +58,7 @@
                     'Ongoing server management',
                     'Post-launch content updates',
                 ],
-                'sales' => $salesBase . rawurlencode('Hi DeveloperJet, I am interested in the Ecommerce Development Advanced Store package.'),
+                'sales' => 'the Ecommerce Development Advanced Store package',
             ],
         ];
 
@@ -146,7 +145,7 @@
                             </ul>
                         </div>
                         <div class="dj-plan__actions">
-                            <a class="plan-request" href="{{ $plan['sales'] }}" target="_blank" rel="noopener noreferrer">Contact Sales <x-icon name="arrow-right" :size="16" /></a>
+                            <a class="plan-request" {{ \App\Support\SalesChat::attrs($plan['sales']) }}>Contact Sales <x-icon name="arrow-right" :size="16" /></a>
                         </div>
                     </article>
                 @endforeach
@@ -222,7 +221,7 @@
                 <h2 id="ecom-faq-title">Frequently asked questions</h2>
                 <p class="dj-section-head__text">Still deciding? Our team can help you choose the right package and walk you through how the project would run.</p>
                 <div class="dj-actions">
-                    <a class="dj-btn dj-btn--secondary" href="{{ route('contact') }}"><x-icon name="headset" :size="18" /> Contact Sales</a>
+                    <a class="dj-btn dj-btn--secondary" {{ \App\Support\SalesChat::attrs('Ecommerce Development') }}><x-icon name="headset" :size="18" /> Contact Sales</a>
                 </div>
             </div>
             <div class="dj-faq">

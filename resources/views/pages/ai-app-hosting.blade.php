@@ -20,7 +20,7 @@
                 <h1 id="aih-title">AI Application Hosting</h1>
                 <p class="dj-lede">Hosting for an AI application you have built or are building. There are no fixed plans: tell us about your stack and we scope the server, access model and support with you.</p>
                 <div class="dj-actions">
-                    <a class="dj-btn dj-btn--primary dj-btn--lg" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I would like to discuss AI Application Hosting.') }}" target="_blank" rel="noopener noreferrer">Talk to Sales <x-icon name="arrow-right" :size="18" /></a>
+                    <a class="dj-btn dj-btn--primary dj-btn--lg" {{ \App\Support\SalesChat::attrs('AI Application Hosting') }}>Talk to Sales <x-icon name="arrow-right" :size="18" /></a>
                     <a class="dj-btn dj-btn--secondary dj-btn--lg" href="{{ route('product.show', 'docker-vps') }}">Prefer full control? Docker VPS Hosting</a>
                 </div>
             </div>
@@ -46,5 +46,5 @@
         </div>
     </section>
 
-    <x-cta variant="hosting" eyebrow="AI Application Hosting" title="Have an AI application to host?" text="Share your stack and expected usage. We reply with a proposed setup and quotation." :primary-url="route('contact')" primary-label="Contact Sales" :secondary-url="route('compare.index')" secondary-label="Compare products" />
+    <x-cta variant="hosting" about="AI Application Hosting" eyebrow="AI Application Hosting" title="Have an AI application to host?" text="Share your stack and expected usage. We reply with a proposed setup and quotation." :primary-url="route('contact')" primary-label="Contact Sales" :secondary-url="route('compare.index')" secondary-label="Compare products" />
 @endsection

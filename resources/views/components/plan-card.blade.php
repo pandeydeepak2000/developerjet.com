@@ -63,7 +63,8 @@
     $features = array_filter((array) $plan->features, fn ($f) => ! collect($specNeedles)->contains(fn ($n) => str_starts_with($f, $n)));
     // The product-level setup line is shown only when the product has no more specific inclusions of its own.
     $included = array_values(array_unique(array_filter(array_merge($extras ? [] : [$setup], $features, $extras))));
-    $sales = 'https://wa.me/917688855600?text='.rawurlencode('Hi DeveloperJet, I would like to know more about the '.$product.' '.$plan->name.' plan.');
+    $sales = \App\Support\SalesChat::attrs('the '.$product.' '.$plan->name.' plan');
+    $chat = \App\Support\SalesChat::enabled();
     $requestUrl = $comingSoon && config('service_forms.'.$plan->kind) ? route('services.request.create', $plan) : null;
 @endphp
 
@@ -145,15 +146,15 @@
                 @endif
                 <button class="plan-add-to-cart" type="submit"><span class="btn-label">Add to cart</span><span class="btn-spinner" aria-hidden="true"></span></button>
             </form>
-            <a class="plan-get-started" href="{{ $sales }}" target="_blank" rel="noopener noreferrer">Talk to Sales <x-icon name="arrow-right" :size="16" /></a>
+            @if ($chat)<a class="plan-get-started" {{ $sales }}>Talk to Sales <x-icon name="arrow-right" :size="16" /></a>@endif
         @elseif ($requestUrl)
             <a class="plan-request" href="{{ $requestUrl }}">Request access <x-icon name="arrow-right" :size="16" /></a>
-            <a class="plan-get-started" href="{{ route('contact') }}">Contact Sales</a>
+            @if ($chat)<a class="plan-get-started" {{ $sales }}>Contact Sales</a>@endif
         @elseif ($quoteUrl)
             <a class="plan-request" href="{{ $quoteUrl }}">Request Quote <x-icon name="arrow-right" :size="16" /></a>
-            <a class="plan-get-started" href="{{ $sales }}" target="_blank" rel="noopener noreferrer">Contact Sales</a>
+            @if ($chat)<a class="plan-get-started" {{ $sales }}>Contact Sales</a>@endif
         @else
-            <a class="plan-get-started is-primary" href="{{ $sales }}" target="_blank" rel="noopener noreferrer">{{ $priced ? 'Get started' : 'Contact Sales' }} <x-icon name="arrow-right" :size="16" /></a>
+            <a class="plan-get-started is-primary" {{ $sales }}>{{ $priced ? 'Get started' : 'Contact Sales' }} <x-icon name="arrow-right" :size="16" /></a>
         @endif
     </div>
 </article>

@@ -12,7 +12,7 @@
                 <p class="dj-lede">DeveloperJet makes the practical parts of running AI and developer tools lighter: choosing the right setup, getting a server prepared, and finding help when you need it.</p>
                 <div class="dj-actions">
                     <a class="dj-btn dj-btn--primary dj-btn--lg" href="{{ route('plans') }}">View plans <x-icon name="arrow-right" :size="18" /></a>
-                    <a class="dj-btn dj-btn--secondary dj-btn--lg" href="{{ route('contact') }}">Contact us</a>
+                    <a class="dj-btn dj-btn--secondary dj-btn--lg" {{ \App\Support\SalesChat::attrs() }}>Contact us</a>
                 </div>
             </div>
             <figure class="dj-phero__art">

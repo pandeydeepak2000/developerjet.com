@@ -338,7 +338,7 @@
 
     {{-- 9. Contact Sales CTA --}}
     <x-cta variant="services" eyebrow="Business Automation" title="Prefer to talk it through first?"
-        text="Call or message our sales team and we will help you shape the requirement."
+        about="Business Automation" text="Message our sales team and we will help you shape the requirement."
         :primary-url="route('business-automation').'#request'" primary-label="Request a Quote"
         :secondary-url="route('contact')" secondary-label="Contact Sales" />
 @endsection

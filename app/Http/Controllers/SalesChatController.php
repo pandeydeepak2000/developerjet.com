@@ -24,6 +24,7 @@ class SalesChatController extends Controller
 
         $message = match (true) {
             $topup !== null => 'Hi DeveloperJet, I want to add '.Money::inr($topup->amount_minor)." to my wallet by UPI or bank transfer (request #{$topup->id}).",
+            str_starts_with($about, 'help with ') => 'Hi DeveloperJet, I need '.mb_substr($about, 0, 80).'.',
             $about !== '' => str_replace('{topic}', mb_substr($about, 0, 80), (string) config('seo.whatsapp.message_topic')),
             default => (string) config('seo.whatsapp.message_default'),
         };

@@ -3,9 +3,8 @@
 /*
  | Search, sharing and contact settings for the public site (SEO/conversion checklist, 2026-12-19).
  |
- | Only real, already-published facts belong here. The phone/WhatsApp number is the one already shown on /contact.
- | Address, billing email and GSTIN are NOT here: they come from Admin → Settings → Business & invoices
- | (company.address / company.email / company.gstin) and are shown only once the owner has filled them in.
+ | Only real, already-published facts belong here. No phone number, address, GSTIN or company name: the Sales number is
+ | saved in Admin → Settings and only opens WhatsApp through /chat/sales; company details are printed on invoices only.
  | Social links stay empty until the owner gives the real profile URLs (they feed Organization "sameAs").
  */
 return [
@@ -24,14 +23,8 @@ return [
     // 1200×630 sharing image for WhatsApp, LinkedIn, X and Facebook previews.
     'og_image' => 'images/og-default.png',
 
-    'phone' => [
-        'e164' => '+917688855600',
-        'display' => '+91 76888 55600',
-    ],
-
     'whatsapp' => [
         'enabled' => env('WHATSAPP_BUTTON_ENABLED', true),
-        'number' => '917688855600',
         // {topic} is the product the visitor is looking at (from the navigation labels), when there is one.
         'message_topic' => 'Hi DeveloperJet, I would like to know more about {topic}.',
         'message_default' => 'Hi DeveloperJet, I would like to know more about your plans.',

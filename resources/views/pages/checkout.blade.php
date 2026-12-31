@@ -180,7 +180,7 @@
                     <p class="muted small" data-wallet-short-hint hidden>Add funds to your wallet, or choose online payment, to place this order.</p>
                 @else
                     <button class="auth-submit auth-submit-disabled" type="button" disabled>Order unavailable</button>
-                    <a class="auth-secondary-action" href="{{ route('contact') }}">Talk to Sales</a>
+                    <a class="auth-secondary-action" {{ \App\Support\SalesChat::attrs('help with my checkout') }}>Talk to Sales</a>
                 @endif
             </aside>
         </form>

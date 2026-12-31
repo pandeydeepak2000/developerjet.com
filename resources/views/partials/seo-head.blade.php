@@ -55,12 +55,6 @@
         'url' => $seoRoot.'/',
         'logo' => $seoRoot.'/images/logo.png',
         'email' => \App\Support\Setting::get('company.email') ?: null,
-        'contactPoint' => [[
-            '@type' => 'ContactPoint',
-            'telephone' => config('seo.phone.e164'),
-            'contactType' => 'sales',
-            'areaServed' => 'IN',
-        ]],
         'sameAs' => config('seo.social') ?: null,
     ]);
 @endphp

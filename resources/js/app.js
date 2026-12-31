@@ -939,7 +939,7 @@ document.addEventListener('click', (event) => {
     const link = event.target.closest?.('a[href]');
     if (!link) return;
     const href = link.getAttribute('href') || '';
-    const type = /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(href) ? 'whatsapp_click'
+    const type = /^(https?:\/\/[^/]+)?\/chat\/sales(\?|$)/i.test(href) ? 'whatsapp_click'
         : /^tel:/i.test(href) ? 'phone_click'
         : /^mailto:/i.test(href) ? 'email_click'
         : null;

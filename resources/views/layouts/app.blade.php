@@ -136,22 +136,15 @@
                     <a href="{{ route('home') }}" aria-label="DeveloperJet home"><img src="{{ asset('images/logo.png') }}" alt="DeveloperJet" width="156" height="44"></a>
                     <p>AI agents, automation and developer tools on dedicated VPS servers — set up by our team, billed and supported in one place.</p>
                     @php
-                        // Business details come from Admin → Settings → Business & invoices; each line shows only once it is filled in.
+                        // No phone number, address or GSTIN on the website (owner rule 2026-12-30): those are printed on invoices only.
                         $footerEmail = \App\Support\Setting::get('company.email');
-                        $footerAddress = \App\Support\Setting::get('company.address');
-                        $footerGstin = \App\Support\Setting::get('company.gstin');
                     @endphp
                     <ul class="dj-footer__contact">
-                        <li><x-icon name="phone" :size="16" /> <a href="tel:{{ config('seo.phone.e164') }}">{{ config('seo.phone.display') }}</a></li>
-                        <li><x-icon name="chat" :size="16" /> <a href="https://wa.me/{{ config('seo.whatsapp.number') }}?text={{ rawurlencode(config('seo.whatsapp.message_default')) }}" target="_blank" rel="noopener noreferrer">WhatsApp us</a></li>
+                        @if (\App\Support\SalesChat::enabled())
+                            <li><x-icon name="chat" :size="16" /> <a {{ \App\Support\SalesChat::attrs() }}>WhatsApp us</a></li>
+                        @endif
                         @if ($footerEmail)
                             <li><x-icon name="mail" :size="16" /> <a href="mailto:{{ $footerEmail }}">{{ $footerEmail }}</a></li>
-                        @endif
-                        @if ($footerAddress)
-                            <li><x-icon name="globe" :size="16" /> <span>{{ $footerAddress }}</span></li>
-                        @endif
-                        @if ($footerGstin)
-                            <li><span class="dj-footer__gst">GSTIN: {{ $footerGstin }}</span></li>
                         @endif
                     </ul>
                     @guest
@@ -194,5 +187,6 @@
         </div>
     </footer>
     @include('partials.whatsapp-button')
+    @include('partials.cookie-bar')
 </body>
 </html>

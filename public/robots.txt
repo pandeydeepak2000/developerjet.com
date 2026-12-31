@@ -9,5 +9,6 @@ Disallow: /email/
 Disallow: /dashboard
 Disallow: /webhooks/
 Disallow: /mcp
+Disallow: /chat/
 
 Sitemap: https://developerjet.com/sitemap.xml

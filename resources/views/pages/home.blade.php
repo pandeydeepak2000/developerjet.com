@@ -155,7 +155,7 @@
                 <h2 id="faq-title">Questions customers ask</h2>
                 <p class="dj-section-head__text">Straight answers about delivery, pricing, AI credentials and renewals.</p>
                 <div class="dj-actions">
-                    <a class="dj-btn dj-btn--secondary" href="{{ route('contact') }}"><x-icon name="headset" :size="18" /> Talk to our team</a>
+                    <a class="dj-btn dj-btn--secondary" {{ \App\Support\SalesChat::attrs() }}><x-icon name="headset" :size="18" /> Talk to our team</a>
                 </div>
             </div>
             <div class="dj-faq">

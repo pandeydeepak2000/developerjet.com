@@ -11,7 +11,9 @@
                 <h1 id="contact-title">Talk to the DeveloperJet team</h1>
                 <p class="dj-lede">Choosing a plan, waiting on a server, or need help with an existing service? Reach the team in the way that suits you.</p>
                 <div class="dj-actions">
-                    <a class="dj-btn dj-btn--primary dj-btn--lg" href="tel:+917688855600"><x-icon name="phone" :size="18" /> Call +91 76888 55600</a>
+                    @if (\App\Support\SalesChat::enabled())
+                        <a class="dj-btn dj-btn--primary dj-btn--lg" {{ \App\Support\SalesChat::attrs() }}><x-icon name="chat" :size="18" /> Message Sales on WhatsApp</a>
+                    @endif
                     @auth
                         <a class="dj-btn dj-btn--secondary dj-btn--lg" href="{{ route('dashboard.tickets.create') }}">Open a support ticket</a>
                     @else
@@ -28,19 +30,15 @@
                 <p class="dj-eyebrow">Ways to reach us</p>
                 <h2 id="options-title">Pick the channel that fits</h2>
             </div>
-            <div class="dj-grid-3">
-                <article class="dj-card">
-                    <span class="dj-card__icon"><x-icon name="phone" :size="22" /></span>
-                    <h3>Sales by phone</h3>
-                    <p class="dj-muted">Speak with our team about plans, pricing and getting started.</p>
-                    <p class="dj-card__action"><a class="dj-link" href="tel:+917688855600">Call +91 76888 55600 <x-icon name="arrow-right" :size="16" /></a></p>
-                </article>
+            <div class="dj-grid-2">
+                @if (\App\Support\SalesChat::enabled())
                 <article class="dj-card">
                     <span class="dj-card__icon"><x-icon name="chat" :size="22" /></span>
                     <h3>Message on WhatsApp</h3>
-                    <p class="dj-muted">Share what you are looking for and we will get back to you.</p>
-                    <p class="dj-card__action"><a class="dj-link" href="https://wa.me/917688855600?text={{ rawurlencode('Hi DeveloperJet, I would like to know more about your plans.') }}" target="_blank" rel="noopener noreferrer">Start a conversation <x-icon name="arrow-right" :size="16" /></a></p>
+                    <p class="dj-muted">Ask about plans, pricing and getting started, and we will get back to you.</p>
+                    <p class="dj-card__action"><a class="dj-link" {{ \App\Support\SalesChat::attrs() }}>Start a conversation <x-icon name="arrow-right" :size="16" /></a></p>
                 </article>
+                @endif
                 <article class="dj-card">
                     <span class="dj-card__icon"><x-icon name="headset" :size="22" /></span>
                     <h3>Customer support</h3>
